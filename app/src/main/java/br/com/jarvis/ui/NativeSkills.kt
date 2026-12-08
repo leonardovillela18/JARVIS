@@ -5,16 +5,34 @@ import android.app.NotificationManager
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,8 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import br.com.jarvis.ChatState
@@ -65,7 +83,8 @@ private val samples = listOf(
 
 @Composable
 internal fun NativeSkills(state: ChatState, onTest: (ToolCall, String) -> Unit, onStopReading: () -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedName by rememberSaveable { mutableStateOf<String?>(null) }
+    val resultPosition = remember { BringIntoViewRequester() }
     val context = LocalContext.current
     var contactsGranted by remember { mutableStateOf(
         context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED,
@@ -75,46 +94,96 @@ internal fun NativeSkills(state: ChatState, onTest: (ToolCall, String) -> Unit, 
     }
     val callsGranted = context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
     val policyGranted = context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
-    if (state.toolResult != null || state.voice.phase == VoicePhase.Speaking || state.voice.speechFailure != null) JarvisPanel {
-        state.toolResult?.let { Text(stringResource(R.string.tool_receipt, it.message), color = MaterialTheme.colorScheme.primary) }
-        if (state.voice.phase == VoicePhase.Speaking) {
-            TextButton(onClick = onStopReading) { Text(stringResource(R.string.speech_stop)) }
+    if (state.toolResult != null || state.voice.phase == VoicePhase.Speaking || state.voice.speechFailure != null) {
+        Box(Modifier.fillMaxWidth().bringIntoViewRequester(resultPosition)) {
+            JarvisPanel {
+                state.toolResult?.let { Text(stringResource(R.string.tool_receipt, it.message), color = MaterialTheme.colorScheme.primary) }
+                if (state.voice.phase == VoicePhase.Speaking) {
+                    TextButton(onClick = onStopReading) { Text(stringResource(R.string.speech_stop)) }
+                }
+                SpeechStatus(state.voice)
+            }
         }
-        SpeechStatus(state.voice)
+        LaunchedEffect(state.toolResult) { if (state.toolResult != null) resultPosition.bringIntoView() }
     }
-    samples.forEach { sample ->
-        val open = expanded == sample.name
-        val action = stringResource(if (open) R.string.native_collapse else R.string.native_expand)
-        JarvisPanel {
-            Row(
-                Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = action) {
-                    expanded = if (open) null else sample.name
-                },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(sample.title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.native_say, stringResource(sample.example)), color = Steel,
-                        style = MaterialTheme.typography.bodyMedium)
-                }
-                Text(if (open) "−" else "+", Modifier.clearAndSetSemantics {},
-                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.headlineSmall)
-            }
-            if (!open) return@JarvisPanel
-            val permissionNeeded = when (sample.name) {
-                "consultarContato", "discarContato", "salvarApelidoContato" -> !contactsGranted
-                "ligacaoDiretaContato" -> !contactsGranted || !callsGranted
-                "ativarSilencioso" -> !policyGranted
-                else -> false
-            }
-            if (!contactsGranted && sample.name in contactSkills) {
-                TextButton(enabled = !state.busy, onClick = { requestContacts.launch(Manifest.permission.READ_CONTACTS) }) {
-                    Text(stringResource(R.string.native_grant_contacts))
-                }
-            }
-            NativeTestRow(sample, state.busy, permissionNeeded, onTest)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val fontScale = LocalDensity.current.fontScale
+        val columns = when {
+            fontScale >= 1.4f -> 1
+            maxWidth >= 570.dp -> 3
+            maxWidth >= 300.dp -> 2
+            else -> 1
         }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            samples.chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { sample ->
+                        SkillCard(sample, Modifier.weight(1f).fillMaxHeight()) { selectedName = sample.name }
+                    }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+    val sample = samples.firstOrNull { it.name == selectedName } ?: return
+    val permissionNeeded = when (sample.name) {
+        "consultarContato", "discarContato", "salvarApelidoContato" -> !contactsGranted
+        "ligacaoDiretaContato" -> !contactsGranted || !callsGranted
+        "ativarSilencioso" -> !policyGranted
+        else -> false
+    }
+    AlertDialog(
+        onDismissRequest = { selectedName = null },
+        icon = { SkillBadge(sample) },
+        title = { Text(stringResource(sample.title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.native_say, stringResource(sample.example)))
+                if (!contactsGranted && sample.name in contactSkills) {
+                    TextButton(enabled = !state.busy, onClick = { requestContacts.launch(Manifest.permission.READ_CONTACTS) }) {
+                        Text(stringResource(R.string.native_grant_contacts))
+                    }
+                }
+                NativeTestRow(sample, state.busy, permissionNeeded) { call, label ->
+                    selectedName = null
+                    onTest(call, label)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { selectedName = null }) { Text(stringResource(R.string.native_close)) }
+        },
+    )
+}
+
+@Composable
+private fun SkillCard(sample: NativeSample, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Card(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer, contentColor = colors.onSurface),
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                SkillBadge(sample)
+                Text("↗", Modifier.clearAndSetSemantics {}, color = colors.primary,
+                    style = MaterialTheme.typography.titleMedium)
+            }
+            Text(stringResource(sample.title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.native_say, stringResource(sample.example)),
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun SkillBadge(sample: NativeSample) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(46.dp).background(colors.primaryContainer, RoundedCornerShape(15.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        SkillGlyph(skillGlyphFor(sample.name), colors.primary, Modifier.size(25.dp))
     }
 }
 

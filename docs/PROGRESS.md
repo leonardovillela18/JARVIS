@@ -1,5 +1,10 @@
 # Progresso
 
+## Grade de habilidades com ícones
+
+- Habilidades passou a usar uma grade adaptável com ícones, exemplos de voz e uma janela de controles por cartão. Ao testar, o resultado volta a ficar visível na tela. As permissões e confirmações usam o fluxo existente.
+- O Wrapper concluiu `testDebugUnitTest :app:assembleDebug` no APK debug sem assinatura. A aparência e a interação da grade ainda precisam ser confirmadas no aparelho.
+
 ## Temas, cartões de habilidades e seleção do assistente
 
 - A paleta de Mais é aplicada aos fundos, superfícies, bordas, diálogos e navegação. Habilidades oferece cartões expansíveis com uma frase de exemplo e controles de teste. Os cartões de contatos podem solicitar o acesso à agenda pelo diálogo do Android.

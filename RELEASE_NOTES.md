@@ -1,7 +1,9 @@
 # Alterações do JARVIS
 
+- **Habilidades** ganhou uma grade de cartões com ícones e exemplos de voz. Toque em um cartão para abrir os controles e testar a ação.
+
 - A cor escolhida em **Mais** agora colore também fundos, cartões, navegação e campos do app.
-- **Habilidades** usa cartões expansíveis com um exemplo de voz em cada um. A autorização da agenda pode ser solicitada no próprio cartão.
+- A autorização da agenda pode ser solicitada ao abrir um cartão de contatos em **Habilidades**.
 - O botão de assistente padrão abre a seleção de aplicativos padrão do Android e mostra o caminho para aparelhos Galaxy.
 
 - No Android 12 ou superior, escolha o JARVIS como assistente padrão e cadastre “Olá, Jarvis” para ativá-lo em segundo plano com o aparelho desbloqueado. A escuta é local, aparece em uma notificação e pode ser desligada a qualquer momento.
