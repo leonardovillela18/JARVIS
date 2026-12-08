@@ -3,7 +3,7 @@
 ## Cadastro por voz e rota para casa
 
 - Ajuste na captura local permite detectar trechos mais baixos e pausas mais longas. O treinamento informa se faltaram amostras ou se elas ficaram inconsistentes.
-- O comando “me leve para casa” usa o endereço da memória local `casa` no Google Maps. Após abrir o Maps por voz, a ativação ligada pode reconhecer esse comando em um turno local de até 15 segundos.
+- O comando “me leve para casa” usa o endereço da memória local `casa` no Google Maps. Após abrir o Maps por voz, a ativação ligada pode reconhecer esse comando em um turno local de até 15 segundos. A consulta de visibilidade do pacote no manifesto permite localizar o Maps no Android 11 ou superior.
 - O Wrapper concluiu `testDebugUnitTest :app:assembleDebug` com 75 testes aprovados, sem falhas ou ignorados. O teste novo cobre a interpretação do comando e a preservação de acentos no endereço. O ADB não listou o Galaxy nesta etapa. O cadastro com voz real, a abertura em segundo plano e o turno no Maps precisam de validação no aparelho.
 
 ## Gemini 3.5 Flash-Lite

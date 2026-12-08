@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <queries>
+        <package android:name="com.google.android.apps.maps" />
         <package android:name="com.tplink.iot" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
