@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <queries>
         <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.google.android.youtube" />
         <package android:name="com.tplink.iot" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
@@ -30,6 +31,14 @@
             android:enabled="@bool/assistant_available" android:permission="android.permission.BIND_VOICE_INTERACTION" />
         <service android:name=".JarvisWakeService" android:exported="false"
             android:enabled="@bool/assistant_available" android:foregroundServiceType="microphone" />
+        <service android:name=".YouTubeAccessibilityService" android:exported="true"
+            android:label="@string/youtube_control_title"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/youtube_accessibility" />
+        </service>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

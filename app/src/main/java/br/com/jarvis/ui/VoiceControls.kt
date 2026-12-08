@@ -10,6 +10,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -130,6 +134,21 @@ internal fun AssistantSettings(
             if (settingsUnavailable) Text(stringResource(R.string.wake_settings_unavailable),
                 color = MaterialTheme.colorScheme.error)
         }
+    }
+}
+
+@Composable
+internal fun YouTubeControlSettings(enabled: Boolean, openSettings: () -> Boolean) {
+    var unavailable by remember { mutableStateOf(false) }
+    JarvisPanel {
+        Text(stringResource(R.string.youtube_control_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(if (enabled) R.string.youtube_accessibility_on else R.string.youtube_accessibility_off))
+        Text(stringResource(R.string.youtube_control_help), color = Steel)
+        TextButton(onClick = { unavailable = !openSettings() }) {
+            Text(stringResource(R.string.youtube_accessibility_open))
+        }
+        if (unavailable) Text(stringResource(R.string.youtube_accessibility_unavailable),
+            color = MaterialTheme.colorScheme.error)
     }
 }
 

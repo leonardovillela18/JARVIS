@@ -1,5 +1,7 @@
 # Alterações do JARVIS
 
+- O YouTube oficial ganhou controle por voz para percorrer vídeos, iniciar o vídeo visível em tela cheia e voltar à lista. Ative o serviço em **Configurações → JARVIS — controle do YouTube**.
+
 - O cadastro de “Olá, Jarvis” e “Hello, Jarvis” ficou mais sensível a vozes baixas e informa se faltaram amostras ou se as repetições ficaram diferentes.
 - “Me leve para casa” abre a rota no Google Maps com o endereço salvo na memória `casa`. Com a ativação por voz ligada e o reconhecimento local pt-BR disponível, diga a frase depois de pedir “abra o Maps”.
 

@@ -1,5 +1,10 @@
 # Progresso
 
+## Controle do YouTube por voz
+
+- O serviço de acessibilidade ativado pelo usuário responde a comandos locais no YouTube em primeiro plano. O JARVIS percorre o feed, abre o vídeo visível, solicita tela cheia e volta à lista pelos controles disponíveis no app oficial.
+- O Wrapper concluiu `testDebugUnitTest :app:assembleDebug` com 77 testes aprovados, sem falhas ou ignorados. Os testes novos cobrem as frases e a rejeição de texto não reconhecido como comando. O ADB não listou aparelhos. A seleção e rolagem no YouTube oficial, a orientação do player e a fala durante a reprodução precisam ser validadas no Galaxy.
+
 ## Cadastro por voz e rota para casa
 
 - Ajuste na captura local permite detectar trechos mais baixos e pausas mais longas. O treinamento informa se faltaram amostras ou se elas ficaram inconsistentes.

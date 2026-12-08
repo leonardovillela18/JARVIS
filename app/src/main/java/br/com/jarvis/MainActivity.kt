@@ -34,6 +34,7 @@ import br.com.jarvis.automation.AllowedAppLauncher
 import br.com.jarvis.ui.ToolApprovalDialog
 import br.com.jarvis.ui.AssistantSettings
 import br.com.jarvis.ui.AIProviderSettings
+import br.com.jarvis.ui.YouTubeControlSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 
@@ -120,6 +121,8 @@ class MainActivity : ComponentActivity() {
                             AssistantSettings(assistantSelected, ready, wake, samples, phrase, diagnosis, chatState.busy,
                                 assistantSettingsUnavailable, ::selectAssistant, assistantVoice::select,
                                 ::requestWakePermissions, ::stopWakePhrase, ::verifyWakePhrase, ::verifyAssistantLaunch)
+                            val youtubeControls by assistantVoice.youtubeEnabled.collectAsStateWithLifecycle()
+                            YouTubeControlSettings(youtubeControls != null, ::openAccessibilitySettings)
                         }
                     },
                 )
@@ -187,6 +190,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         assistantSettingsUnavailable = true
+    }
+
+    private fun openAccessibilitySettings(): Boolean = try {
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
     }
 
     private fun hasWakePermissions() =

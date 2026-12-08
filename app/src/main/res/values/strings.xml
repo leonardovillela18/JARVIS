@@ -90,6 +90,17 @@
     <string name="wake_test_launch">Testar abertura pelo Android</string>
     <string name="wake_notice">Escuta local em segundo plano com o aparelho desbloqueado.</string>
     <string name="wake_stop">Parar escuta</string>
+    <string name="youtube_control_title">JARVIS — controle do YouTube</string>
+    <string name="youtube_control_description">Permite ao JARVIS controlar o aplicativo oficial do YouTube pelos botões que ele oferece ao Android. A leitura da tela fica no aparelho.</string>
+    <string name="youtube_control_help">Ative este serviço em Acessibilidade e deixe a ativação por voz ligada. Diga “abra o YouTube”, “próximo vídeo”, “sim, iniciar esse vídeo” ou “sair do vídeo”. O JARVIS usa o reconhecimento local enquanto o YouTube estiver aberto por até 30 minutos.</string>
+    <string name="youtube_accessibility_open">Abrir configurações de acessibilidade</string>
+    <string name="youtube_accessibility_on">Serviço de acessibilidade ligado</string>
+    <string name="youtube_accessibility_off">Serviço de acessibilidade desligado</string>
+    <string name="youtube_accessibility_unavailable">Abra Acessibilidade nos ajustes do Android e procure o controle do YouTube do JARVIS.</string>
+    <string name="youtube_listening">Controle por voz do YouTube ativo. Diga “parar controle do YouTube” para encerrar.</string>
+    <string name="youtube_local_unavailable">O controle do YouTube precisa do reconhecimento local em português disponível no aparelho.</string>
+    <string name="youtube_action_unavailable">O YouTube não disponibilizou esta ação nesta tela.</string>
+    <string name="youtube_play_unavailable">O YouTube não disponibilizou o vídeo ou o botão de tela cheia nesta tela.</string>
     <string name="wake_failed">Não foi possível ativar a escuta. Confira as permissões e repita a frase três vezes em um local silencioso.</string>
     <string name="speech_robotic">Voz robótica</string>
     <string name="appearance_title">Cor do JARVIS</string>

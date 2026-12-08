@@ -30,6 +30,14 @@ Use **Testar reconhecimento da frase aqui** para verificar a captura sem sair do
 
 **Voz robótica.** Em **Configurações → Voz do JARVIS**, ative a opção para aplicar um efeito digital à voz local pt-BR. A voz original precisa estar instalada no Android. Para testar a diferença, diga “consulte a bateria” com a opção desligada e depois ligada.
 
+### Navegar no YouTube por voz
+
+1. Em **Configurações → JARVIS — controle do YouTube**, abra os ajustes de acessibilidade do Android e ative o serviço com o mesmo nome. O serviço interage com os controles que o YouTube oficial oferece ao Android.
+2. Com a ativação por voz ligada e o reconhecimento local em pt-BR disponível, diga **“abra o YouTube”**. Quando aparecer a indicação de escuta, diga **“próximo vídeo”** ou **“vídeo anterior”** para navegar no feed, e **“sim, iniciar esse vídeo”** para selecionar o vídeo visível mais acima e pedir tela cheia. O YouTube decide a orientação do player. A quantidade que o feed avança depende dos controles de rolagem expostos na tela.
+3. Diga **“sair do vídeo”** para retornar à lista ou **“parar controle do YouTube”** para encerrar a escuta. A sessão também termina ao sair do YouTube, bloquear a tela ou após 30 minutos. As frases são processadas no celular. O JARVIS não guarda o áudio nem o conteúdo da tela.
+
+O fluxo é para a lista de vídeos e o player convencional. As ações dependem dos controles acessíveis na versão instalada do YouTube. Valide no Galaxy a navegação, a abertura em tela cheia e o retorno ao feed, inclusive com o som do vídeo ativo.
+
 ## Validar em aparelho
 
 - Negue a permissão e confirme que a captura não começa. Autorize-a e teste um comando local com a Llama ausente.

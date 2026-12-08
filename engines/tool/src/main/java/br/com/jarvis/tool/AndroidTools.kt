@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 class AndroidTools(
     context: Context,
     private val memory: AssistantMemory,
-    private val onVoiceMapsOpened: () -> Unit = {},
+    private val onVoiceAppOpened: (String) -> Unit = {},
 ) {
     private val app = context.applicationContext
     private val clock get() = Clock.systemDefaultZone()
@@ -100,8 +100,8 @@ class AndroidTools(
         return try {
             app.startActivity(Intent(launcher).setComponent(ComponentName(match.activityInfo.packageName, match.activityInfo.name))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            if (match.activityInfo.packageName == mapsPackage && kotlin.coroutines.coroutineContext[AppLaunchAnnouncement] != null) {
-                onVoiceMapsOpened()
+            if (kotlin.coroutines.coroutineContext[AppLaunchAnnouncement] != null) {
+                onVoiceAppOpened(match.activityInfo.packageName)
             }
             ToolResult.success(announcement, reportVerbatim = true)
         } catch (_: ActivityNotFoundException) {
@@ -129,7 +129,7 @@ class AndroidTools(
     }
 
     private companion object {
-        const val mapsPackage = "com.google.android.apps.maps"
+        const val mapsPackage = GOOGLE_MAPS_PACKAGE
     }
 
     private fun readBattery(): ToolResult {
@@ -181,3 +181,5 @@ class AndroidTools(
     private fun scheduleReminder(call: ToolCall) =
         LocalReminders.schedule(app, clock, call.text("quando"), call.text("titulo"))
 }
+
+const val GOOGLE_MAPS_PACKAGE = "com.google.android.apps.maps"

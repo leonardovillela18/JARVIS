@@ -19,9 +19,12 @@ import android.os.SystemClock
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
+import android.widget.Toast
+import br.com.jarvis.tool.GOOGLE_MAPS_PACKAGE
 import br.com.jarvis.tool.isHomeNavigationCommand
 import br.com.jarvis.voice.RecognitionRoute
 import br.com.jarvis.voice.VoiceException
+import br.com.jarvis.voice.VoiceFailure
 import br.com.jarvis.voice.WakePhrase
 import br.com.jarvis.voice.listenForWakeSamples
 import java.util.UUID
@@ -29,7 +32,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -77,7 +82,13 @@ internal class AssistantVoice {
         private set
     private data class Ticket(val token: String, val expiry: Long, val navigateHome: Boolean)
     private var ticket: Ticket? = null
-    private var mapsFollowUpUntil = 0L
+    internal data class AppFollowUp(val packageName: String, val expiresAt: Long)
+    private var followUp: AppFollowUp? = null
+    private val mutableYouTubeControls = MutableStateFlow<YouTubeAccessibilityService?>(null)
+    val youtubeEnabled = mutableYouTubeControls.asStateFlow()
+    var youtubeControls: YouTubeAccessibilityService?
+        get() = mutableYouTubeControls.value
+        set(value) { mutableYouTubeControls.value = value }
 
     fun bind(value: JarvisAssistantService) {
         service = value
@@ -118,12 +129,15 @@ internal class AssistantVoice {
         mutableActivityVisible.value = visibleActivities > 0
     }
 
-    fun offerMapsFollowUp() {
-        if (state.value == WakeState.Active) mapsFollowUpUntil = SystemClock.elapsedRealtime() + 15_000
+    fun offerAppFollowUp(packageName: String) {
+        if (packageName != GOOGLE_MAPS_PACKAGE && packageName != YOUTUBE_PACKAGE) return
+        if (state.value == WakeState.Active) {
+            followUp = AppFollowUp(packageName, SystemClock.elapsedRealtime() + 15_000)
+        }
     }
 
-    fun takeMapsFollowUp(): Long = (mapsFollowUpUntil - SystemClock.elapsedRealtime()).coerceAtLeast(0).also {
-        mapsFollowUpUntil = 0L
+    fun takeAppFollowUp(): AppFollowUp? = followUp?.takeIf { it.expiresAt > SystemClock.elapsedRealtime() }.also {
+        followUp = null
     }
 
     fun issueTicket(navigateHome: Boolean): String = UUID.randomUUID().toString().also {
@@ -180,7 +194,7 @@ internal class AssistantVoice {
     fun stop(failed: Boolean = false, reason: WakeDiagnostic? = null) {
         profile = null
         ticket = null
-        mapsFollowUpUntil = 0L
+        followUp = null
         report(reason)
         mutableState.value = if (failed) WakeState.Failed else WakeState.Off
     }
@@ -312,9 +326,12 @@ class JarvisWakeService : Service() {
 
     private suspend fun listen() {
         try {
-            val followUp = voice.takeMapsFollowUp()
-            if (followUp > 0 && listenForMapsFollowUp(followUp)) {
-                waitForAssistantLaunch()
+            val followUp = voice.takeAppFollowUp()
+            when (followUp?.packageName) {
+                GOOGLE_MAPS_PACKAGE -> if (listenForMapsFollowUp(followUp.expiresAt - SystemClock.elapsedRealtime())) {
+                    waitForAssistantLaunch()
+                }
+                YOUTUBE_PACKAGE -> listenForYouTube(followUp.expiresAt)
             }
             while (screenAvailable() && AssistantVoice.selected(this)) {
                 val phrase = voice.profile ?: return
@@ -328,6 +345,44 @@ class JarvisWakeService : Service() {
             if (error is kotlinx.coroutines.CancellationException) throw error
             voice.stop(failed = true, reason = WakeDiagnostic.Microphone)
             stopSelf()
+        }
+    }
+
+    private suspend fun listenForYouTube(launchDeadline: Long) {
+        val controls = voice.youtubeControls ?: return
+        val engine = (application as JarvisApplication).voiceEngine
+        if (engine.support().route(allowSystem = false) != RecognitionRoute.OnDevice) {
+            Toast.makeText(this, R.string.youtube_local_unavailable, Toast.LENGTH_LONG).show()
+            return
+        }
+        while (!controls.isYouTubeVisible() && SystemClock.elapsedRealtime() < launchDeadline) delay(250)
+        val deadline = SystemClock.elapsedRealtime() + 30 * 60_000L
+        Toast.makeText(this, R.string.youtube_listening, Toast.LENGTH_SHORT).takeIf { controls.isYouTubeVisible() }?.show()
+        while (controls.isYouTubeVisible() && voice.youtubeControls === controls &&
+            screenAvailable() && AssistantVoice.selected(this) && SystemClock.elapsedRealtime() < deadline
+        ) {
+            val command = try {
+                coroutineScope {
+                    val utterance = async { engine.recognize(RecognitionRoute.OnDevice, {}, {}, {}) }
+                    try {
+                        while (!utterance.isCompleted && controls.isYouTubeVisible() &&
+                            voice.youtubeControls === controls && SystemClock.elapsedRealtime() < deadline) delay(300)
+                        if (utterance.isCompleted) YouTubeCommand.fromSpeech(utterance.await()) else null
+                    } finally {
+                        utterance.cancel()
+                    }
+                }
+            } catch (error: VoiceException) {
+                if (error.reason != VoiceFailure.NoSpeech && error.reason != VoiceFailure.Timeout) {
+                    Toast.makeText(this, R.string.youtube_local_unavailable, Toast.LENGTH_LONG).show()
+                    return
+                }
+                null
+            }
+            if (command == YouTubeCommand.Stop) return
+            if (command != null && controls.isYouTubeVisible() && voice.youtubeControls === controls &&
+                screenAvailable() && AssistantVoice.selected(this)) controls.execute(command)
+            delay(350)
         }
     }
 
