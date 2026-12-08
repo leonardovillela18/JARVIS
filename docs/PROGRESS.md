@@ -1,5 +1,10 @@
 # Progresso
 
+## Gemini 3.5 Flash-Lite
+
+- O teste autenticado no Windows devolveu HTTP 503 em duas tentativas com o Gemini 3.1 Flash-Lite. O mesmo teste no Gemini 3.5 Flash-Lite devolveu HTTP 200 e texto. A versão do app passou a usar o modelo que respondeu, com a seleção e credencial já salvas no Android.
+- O Wrapper concluiu `testDebugUnitTest :app:assembleDebug`. O teste autenticado verificou geração de texto pela API oficial. O Galaxy não apareceu no ADB, portanto a instalação e o teste no aparelho ficaram pendentes.
+
 ## Diagnóstico do Gemini e da ativação por voz
 
 - O adaptador Gemini omite a declaração de parâmetros das funções sem argumentos. Configurações mostra o diagnóstico seguro da última chamada e oferece um teste independente de histórico, memórias e ferramentas.

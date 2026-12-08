@@ -1,5 +1,7 @@
 # Alterações do JARVIS
 
+- O modo Gemini usa o Gemini 3.5 Flash-Lite. A atualização aproveita a chave e a opção de provedor já salvas no aparelho.
+
 - O Gemini agora tem um teste de conexão e diagnóstico da última chamada em Configurações. Pedidos com funções sem argumentos usam o formato recomendado pela API.
 - A ativação por voz permite cadastrar “Hello, Jarvis” ou “Olá, Jarvis”. Os testes de reconhecimento e abertura do Android ajudam a identificar onde a ativação parou.
 

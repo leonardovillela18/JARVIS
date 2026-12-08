@@ -45,7 +45,7 @@ internal abstract class CloudProvider(private val endpoint: String) {
 internal data class CloudReply(val text: String, val nativeReply: String? = null)
 
 internal object GeminiAIProvider : CloudProvider(
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
 ) {
     override fun header(key: String) = "x-goog-api-key" to key
 
