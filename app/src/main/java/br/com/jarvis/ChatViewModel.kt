@@ -49,6 +49,7 @@ data class VoiceState(
     val transcript: String = "",
     val failure: VoiceFailure? = null,
     val speechFailure: SpeechFailure? = null,
+    val speakTextReplies: Boolean = true,
     val response: String = "",
     val options: SpeechOptions = SpeechOptions(),
     val voices: List<SpeechVoice> = emptyList(),
@@ -86,6 +87,8 @@ class ChatViewModel(
     private val voiceEngine: VoiceEngine,
     private val speechEngine: SpeechEngine,
     private val memory: MemoryEngine,
+    private val isForeground: () -> Boolean,
+    private val recognitionUnavailableMessage: () -> String,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ChatState())
     val state = mutableState.asStateFlow()
@@ -170,7 +173,9 @@ class ChatViewModel(
         val previous = state.value
         if (previous.busy || previous.draft.isBlank()) return
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            runTurn(previous.draft.trim(), clearDraft = true)
+            updateVoice { it.copy(transcript = "", response = "", route = null, failure = null, speechFailure = null) }
+            val response = runTurn(previous.draft.trim(), clearDraft = true)
+            if (previous.voice.speakTextReplies) speakResponse(response)
         }
     }
 
@@ -202,16 +207,12 @@ class ChatViewModel(
                 ensureActive()
                 updateVoice { it.copy(phase = VoicePhase.Responding, transcript = text) }
                 val response = runTurn(text, clearDraft = false)
-                if (!response.isNullOrBlank()) {
-                    updateVoice { it.copy(response = response) }
-                    speechEngine.speak(response, previous.voice.options) {
-                        updateVoice { it.copy(phase = VoicePhase.Speaking) }
-                    }
-                }
+                speakResponse(response, after = VoicePhase.Responding)
             } catch (failure: VoiceException) {
                 updateVoice { it.copy(failure = failure.reason) }
-            } catch (failure: SpeechException) {
-                updateVoice { it.copy(speechFailure = failure.reason) }
+                if (failure.reason == VoiceFailure.Network || failure.reason == VoiceFailure.Service) {
+                    speakResponse(recognitionUnavailableMessage(), after = VoicePhase.Responding)
+                }
             } finally {
                 updateVoice {
                     val finalTranscript = if (it.phase == VoicePhase.Responding || it.phase == VoicePhase.Speaking) {
@@ -239,6 +240,10 @@ class ChatViewModel(
         if (!state.value.busy) updateVoice { it.copy(options = value, speechFailure = null) }
     }
 
+    fun speakTextReplies(value: Boolean) {
+        if (!state.value.busy) updateVoice { it.copy(speakTextReplies = value, speechFailure = null) }
+    }
+
     fun loadVoices() {
         if (state.value.voice.loadingVoices || state.value.busy) return
         updateVoice { it.copy(loadingVoices = true, speechFailure = null) }
@@ -264,6 +269,19 @@ class ChatViewModel(
 
     private fun updateVoice(transform: (VoiceState) -> VoiceState) =
         mutableState.update { it.copy(voice = transform(it.voice)) }
+
+    private suspend fun speakResponse(text: String?, after: VoicePhase = VoicePhase.Idle) {
+        if (text.isNullOrBlank() || !isForeground()) return
+        val options = state.value.voice.options
+        updateVoice { it.copy(phase = VoicePhase.Speaking, response = text, speechFailure = null) }
+        try {
+            speechEngine.speak(text, options) { }
+        } catch (failure: SpeechException) {
+            updateVoice { it.copy(speechFailure = failure.reason) }
+        } finally {
+            updateVoice { it.copy(phase = after) }
+        }
+    }
 
     private suspend fun runTurn(message: String, clearDraft: Boolean): String? {
         val previous = state.value
@@ -323,10 +341,11 @@ class ChatViewModel(
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             mutableState.update { it.copy(pending = label, toolResult = null, error = null) }
             try {
-                agent.executeLocal(call, ::awaitApproval,
+                val answer = agent.executeLocal(call, ::awaitApproval,
                     onExecuting = { mutableState.update { it.copy(toolExecuting = true) } },
                     onResult = { result -> mutableState.update { it.copy(toolResult = result) } },
                 )
+                if (state.value.voice.speakTextReplies) speakResponse(answer.text)
             } finally {
                 mutableState.update { it.copy(pending = null, toolExecuting = false) }
             }

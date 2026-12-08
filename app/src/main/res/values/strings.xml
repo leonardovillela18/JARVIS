@@ -121,11 +121,14 @@
     <string name="voice_language">O serviço não conseguiu reconhecer em português brasileiro. Verifique os idiomas instalados.</string>
     <string name="voice_no_speech">Nenhuma fala foi reconhecida. Toque no microfone para tentar novamente.</string>
     <string name="voice_network_error">O serviço de reconhecimento não conseguiu se conectar.</string>
+    <string name="voice_network_spoken">Não consegui ouvir pelo serviço de reconhecimento. Você pode digitar o comando no Chat.</string>
     <string name="voice_audio_error">O serviço não conseguiu acessar o áudio do microfone.</string>
     <string name="voice_timeout">O tempo de escuta terminou. Toque no microfone para tentar novamente.</string>
     <string name="voice_service_error">O serviço de reconhecimento não concluiu a transcrição.</string>
     <string name="speech_settings">Voz do JARVIS</string>
     <string name="speech_local_only">A leitura utiliza vozes pt-BR instaladas que não exigem rede.</string>
+    <string name="speech_read_text">Ler respostas a comandos digitados e testes de habilidades</string>
+    <string name="speech_stop">Parar leitura</string>
     <string name="speech_rate">Velocidade: %1$.1f×</string>
     <string name="speech_pitch">Tonalidade: %1$.1f×</string>
     <string name="speech_loading">Consultando vozes…</string>

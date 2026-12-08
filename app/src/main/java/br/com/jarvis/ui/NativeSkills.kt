@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import br.com.jarvis.ChatState
+import br.com.jarvis.VoicePhase
 import br.com.jarvis.R
 import br.com.jarvis.tool.ToolCall
 import br.com.jarvis.tool.ToolValue
@@ -55,7 +56,7 @@ private val samples = listOf(
 )
 
 @Composable
-internal fun NativeSkills(state: ChatState, onTest: (ToolCall, String) -> Unit) {
+internal fun NativeSkills(state: ChatState, onTest: (ToolCall, String) -> Unit, onStopReading: () -> Unit) {
     val context = LocalContext.current
     val contactsGranted = context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
     val callsGranted = context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
@@ -65,6 +66,10 @@ internal fun NativeSkills(state: ChatState, onTest: (ToolCall, String) -> Unit) 
         Text(stringResource(R.string.native_intro), color = Steel)
         Text(stringResource(if (state.hasModel) R.string.native_model_available else R.string.native_model_unavailable), color = Steel)
         state.toolResult?.let { Text(stringResource(R.string.tool_receipt, it.message), color = Cyan) }
+        if (state.voice.phase == VoicePhase.Speaking) {
+            TextButton(onClick = onStopReading) { Text(stringResource(R.string.speech_stop)) }
+        }
+        SpeechStatus(state.voice)
         samples.forEach { sample ->
             val permissionNeeded = when (sample.name) {
                 "consultarContato", "discarContato", "salvarApelidoContato" -> !contactsGranted

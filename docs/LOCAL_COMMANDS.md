@@ -7,7 +7,7 @@ O microfone e o envio de texto funcionam sem importar a Llama. O `LocalCommandEn
 | “Jarvis, ligue a lanterna”; “apague a lanterna”; “a lanterna está ligada?” | Usa CameraManager e espera confirmação do Android. Uma câmera em uso pode tornar a lanterna indisponível. |
 | “Consulte o contato Maria Silva”; “ligue para Mamãe” | A leitura da agenda pede permissão. Após identificar um telefone compatível e único, a chamada pede confirmação específica. A opção padrão abre o discador preenchido. |
 | “Defina o apelido mamãe para Maria Silva”; “remova o apelido mamãe” | Usa preferências criptografadas do Room, sem persistir o telefone. |
-| “Abra o discador”; “abra o aplicativo Calendário”; “abra a câmera” | Solicita a abertura ao Android. A abertura de aplicativo pelo nome exige confirmação e uma correspondência única. |
+| “Abra o discador”; “abra o aplicativo Calendário”; “abra a câmera” | Abre a tela diretamente. Aplicativos são procurados pelo nome e precisam ter uma correspondência única. |
 | “Configure um alarme para as 07:15”; “inicie um temporizador de 5 minutos” | Envia horário ou duração ao app Relógio após confirmação. Confirme lá o registro. |
 | “Ajuste o volume para 30%”; “ative o modo silencioso” | Ajusta mídia; para silencioso, conceda o acesso ao modo Não perturbe e repita o comando. O app confere o nível ou modo informado pelo Android. |
 | “Consultar bateria”; “quanto espaço livre tenho” | Lê percentual e espaço interno por APIs locais. |

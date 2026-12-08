@@ -14,6 +14,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalCommandEngineTest {
+    @Test fun explicitAppOpeningSkipsApprovalButAModelProposalStillRequiresIt() = runTest {
+        var executions = 0
+        val registry = ToolRegistry(listOf(ToolDefinition(
+            "abrirAplicativo", "Abre um app", mapOf("nome" to ToolParameter.Text("Nome", 80)),
+            needsConfirmation = true, directWhenExplicit = true,
+        ) {
+            executions++
+            ToolResult.success("Abrindo Instagram.")
+        }))
+        val executor = ToolExecutor(registry, PermissionManager { true }, { true })
+        val agent = AgentOrchestrator(fakeAi { error("Unexpected inference") }, registry, executor,
+            localCommands = LocalCommandEngine())
+        val reply = agent.respond(request("Abra o Instagram"), confirm = { error("Unexpected approval") }, modelAvailable = false)
+        assertEquals("Abrindo Instagram.", reply.text)
+        val proposedCall = LocalCommandEngine().call("Abra o Instagram")
+        assertEquals(ToolStatus.Declined, executor.execute(proposedCall, confirm = { false }).status)
+        assertEquals(1, executions)
+    }
+
     @Test fun normalizesNaturalCommandsAndTheirArguments() {
         val engine = LocalCommandEngine()
         assertEquals("ligarLanterna", engine.call("Járvis, ligue a lanterna, por favor.").name)

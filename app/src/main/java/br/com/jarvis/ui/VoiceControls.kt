@@ -45,6 +45,11 @@ internal fun VoiceStatus(state: VoiceState, showResponse: Boolean) {
     }
     if (showResponse && state.response.isNotBlank()) Text(state.response, Modifier.fillMaxWidth())
     state.failure?.let { Text(stringResource(it.label), color = MaterialTheme.colorScheme.error) }
+    SpeechStatus(state)
+}
+
+@Composable
+internal fun SpeechStatus(state: VoiceState) {
     state.speechFailure?.let { Text(stringResource(it.label), color = MaterialTheme.colorScheme.error) }
 }
 
@@ -67,6 +72,14 @@ internal fun VoiceSettings(state: ChatState, model: ChatViewModel) {
     JarvisPanel {
         Text(stringResource(R.string.speech_settings), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.speech_local_only), color = Steel)
+        val readTextReplies = stringResource(R.string.speech_read_text)
+        Text(readTextReplies)
+        Switch(
+            checked = voice.speakTextReplies,
+            onCheckedChange = model::speakTextReplies,
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = readTextReplies },
+        )
         Text(stringResource(R.string.speech_rate, voice.options.rate))
         Slider(voice.options.rate, { model.speechOptions(voice.options.copy(rate = it)) }, enabled = enabled,
             valueRange = 0.5f..2f, steps = 14)

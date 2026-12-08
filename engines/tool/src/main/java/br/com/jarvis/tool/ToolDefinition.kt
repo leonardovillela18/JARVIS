@@ -50,6 +50,7 @@ data class ToolDefinition(
     val localOnly: Boolean = false,
     val privateTurn: Boolean = false,
     val prepare: (suspend (ToolCall) -> ToolPreparation)? = null,
+    val directWhenExplicit: Boolean = false,
     val execute: suspend (ToolCall) -> ToolResult,
 )
 

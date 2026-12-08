@@ -90,7 +90,11 @@ internal fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CoreDisplay(state, animate)
-            val action = stringResource(if (activeVoice) R.string.voice_stop else R.string.voice_start)
+            val action = stringResource(when {
+                chat.voice.phase == VoicePhase.Speaking -> R.string.speech_stop
+                activeVoice -> R.string.voice_stop
+                else -> R.string.voice_start
+            })
             FilledIconButton(
                 onClick = if (activeVoice) onStopVoice else onStartVoice,
                 enabled = activeVoice || !chat.busy,

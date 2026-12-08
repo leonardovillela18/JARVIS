@@ -51,7 +51,8 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
             ToolResult.success("Data local: $date.")
         },
         ToolDefinition("abrirAplicativo", "Abre um app instalado pelo nome exibido",
-            mapOf("nome" to ToolParameter.Text("Nome do aplicativo", 80)), needsConfirmation = true, execute = ::openApp),
+            mapOf("nome" to ToolParameter.Text("Nome do aplicativo", 80)),
+            needsConfirmation = true, directWhenExplicit = true, execute = ::openApp),
         ToolDefinition("consultarBateria", "Percentual atual da bateria", execute = { readBattery() }),
         ToolDefinition("consultarArmazenamento", "Espaço disponível no armazenamento interno", execute = { readStorage() }),
         ToolDefinition("ajustarVolume", "Ajusta o volume de mídia",
@@ -83,7 +84,7 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
         return try {
             app.startActivity(Intent(launcher).setComponent(ComponentName(match.activityInfo.packageName, match.activityInfo.name))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            ToolResult.success("Solicitação de abertura de ${match.loadLabel(app.packageManager)} enviada ao Android.")
+            ToolResult.success("Abrindo ${match.loadLabel(app.packageManager)}.", reportVerbatim = true)
         } catch (_: ActivityNotFoundException) {
             ToolResult(ToolStatus.Unavailable, "O aplicativo não está mais disponível para abertura.")
         }

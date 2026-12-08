@@ -105,7 +105,7 @@ class AgentOrchestrator(
         onResult: (ToolResult) -> Unit = {},
     ): AgentAnswer {
         val definition = registry.lookup(call.name)
-        val result = executor.execute(call, confirm, onExecuting)
+        val result = executor.execute(call, confirm, onExecuting, explicitLocal = true)
         if (definition != null && !definition.privateTurn) {
             withContext(NonCancellable) { ignoreStorageFailure { audit(call.name, result.status.name) } }
         }

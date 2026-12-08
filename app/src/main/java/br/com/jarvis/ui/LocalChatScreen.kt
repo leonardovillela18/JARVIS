@@ -75,7 +75,11 @@ internal fun LocalChatScreen(state: ChatState, model: ChatViewModel, onStartVoic
             TextButton(
                 onClick = if (activeVoice) model::stopVoice else onStartVoice,
                 enabled = activeVoice || !busy,
-            ) { Text(stringResource(if (activeVoice) R.string.voice_stop else R.string.voice_start)) }
+            ) { Text(stringResource(when {
+                state.voice.phase == VoicePhase.Speaking -> R.string.speech_stop
+                activeVoice -> R.string.voice_stop
+                else -> R.string.voice_start
+            })) }
             VoiceStatus(state.voice, showResponse = false)
         }
         val scroll = rememberScrollState()

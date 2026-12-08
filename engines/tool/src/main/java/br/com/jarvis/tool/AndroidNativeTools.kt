@@ -58,10 +58,10 @@ class AndroidNativeTools(
             ToolResult.success("Apelido removido, senhor.")
         },
         ToolDefinition("abrirDiscador", "Abre o discador", localOnly = true) {
-            launch(Intent(Intent.ACTION_DIAL), "Solicitação de abertura do discador enviada ao Android.")
+            launch(Intent(Intent.ACTION_DIAL), "Abrindo o discador.")
         },
         ToolDefinition("abrirCamera", "Abre a câmera", localOnly = true) {
-            launch(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Solicitação de abertura da câmera enviada ao Android.")
+            launch(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Abrindo a câmera.")
         },
         ToolDefinition("configurarAlarme", "Solicita um alarme ao Relógio",
             mapOf("hora" to ToolParameter.Integer("Hora", 0..23), "minuto" to ToolParameter.Integer("Minuto", 0..59)),
@@ -91,7 +91,7 @@ class AndroidNativeTools(
             mapOf("tela" to ToolParameter.Text("Tela autorizada", 20)), localOnly = true) {
             val action = settings[normalizeCommand(it.text("tela")).replace("-", "")]
                 ?: return@ToolDefinition unavailable("Tela de configurações não reconhecida.")
-            launch(Intent(action), "Solicitação de abertura da configuração enviada ao Android.")
+            launch(Intent(action), "Abrindo as configurações do Android.")
         },
         ToolDefinition("verificarAtualizacoes", "Consulta o canal OTA do JARVIS", timeoutMillis = 60_000, localOnly = true) {
             checkUpdates()

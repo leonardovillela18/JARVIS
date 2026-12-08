@@ -16,7 +16,12 @@ class ToolExecutor(
     private val executionMillis: Long = 5_000,
     private val approvalMillis: Long = 60_000,
 ) {
-    suspend fun execute(call: ToolCall, confirm: suspend (ToolApproval) -> Boolean, onExecuting: () -> Unit = {}): ToolResult {
+    suspend fun execute(
+        call: ToolCall,
+        confirm: suspend (ToolApproval) -> Boolean,
+        onExecuting: () -> Unit = {},
+        explicitLocal: Boolean = false,
+    ): ToolResult {
         val tool = registry.lookup(call.name)
             ?: return ToolResult(ToolStatus.UnknownTool, "Ferramenta indisponível.")
         val validated = call.copy(parameters = call.parameters.toMap())
@@ -25,7 +30,7 @@ class ToolExecutor(
         ) return ToolResult(ToolStatus.InvalidCall, "Os argumentos não correspondem ao esquema da ferramenta.")
 
         if (!isForeground()) return unavailable()
-        if (tool.needsConfirmation) {
+        if (tool.needsConfirmation && !(explicitLocal && tool.directWhenExplicit)) {
             when (withTimeoutOrNull(approvalMillis) { confirm(ToolApproval(validated, tool.permissions)) }) {
                 null -> return ToolResult(ToolStatus.Timeout, "O prazo para confirmar a ação terminou.")
                 false -> return ToolResult(ToolStatus.Declined, "A ação não foi autorizada.")

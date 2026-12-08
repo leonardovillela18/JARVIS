@@ -34,7 +34,10 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val app = application as JarvisApplication
-                ChatViewModel(app.agent, app.models, app.voiceEngine, app.speechEngine, app.memory)
+                ChatViewModel(app.agent, app.models, app.voiceEngine, app.speechEngine, app.memory,
+                    isForeground = { app.toolForeground },
+                    recognitionUnavailableMessage = { app.getString(R.string.voice_network_spoken) },
+                )
             }
         }
     }

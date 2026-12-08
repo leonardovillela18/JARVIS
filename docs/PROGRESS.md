@@ -1,5 +1,12 @@
 # Progresso
 
+## Respostas faladas e abertura direta de aplicativos
+
+- O JARVIS lê por padrão as respostas de voz, de comandos digitados e dos testes manuais, inclusive o resultado das ações. Há controle para a leitura de texto e testes em **Configurações → Voz do JARVIS** durante a sessão. Se o reconhecimento falhar ao se conectar, o sintetizador pode orientar a usar o teclado.
+- Comandos explícitos de abertura de aplicativos resolvem um nome único e abrem a tela sem confirmação. Uma abertura proposta pela Llama continua sujeita à aprovação. Falas são canceladas ao sair da atividade.
+- O Wrapper registrou 55 testes aprovados, incluindo o novo caso de abertura explícita e o teste HTTPS existente. A síntese e a abertura de aplicativos ainda precisam de teste físico.
+- Os builds debug e release passaram. O APK local `dist/jarvis-0.1.1004-local.2.apk` teve assinatura permanente e alinhamento verificados. O ADB não listou aparelho.
+
 ## Comandos locais e controle nativo do Android
 
 - Voz e texto passaram a aceitar comandos explícitos em pt-BR sem Llama. Chamadas locais usam o executor comum com permissões, confirmação, checagem de primeiro plano e bloqueio. A tela Habilidades lista ações e oferece testes individuais.

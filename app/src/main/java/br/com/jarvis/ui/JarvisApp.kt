@@ -139,7 +139,7 @@ internal fun JarvisApp(
                             )
                             Destination.Chat -> LocalChatScreen(chatState, chat, onStartVoice)
                             Destination.Skills -> {
-                                NativeSkills(chatState, chat::testTool)
+                                NativeSkills(chatState, chat::testTool, chat::stopVoice)
                                 SkillsScreen()
                             }
                             Destination.Devices -> devices()
