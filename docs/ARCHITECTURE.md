@@ -23,6 +23,7 @@ O núcleo Compose recebe um `CoreState` e a preferência de animação da sessã
 | Speech | `:engines:speech` | Ler respostas com TextToSpeech, usando vozes locais pt-BR e parâmetros de reprodução. |
 | Memory | `:engines:memory` | Persistir seis categorias no Room, proteger conteúdo com Android Keystore e recuperar trechos relevantes. |
 | Tool | `:engines:tool` | Registrar funções, validar chamadas JSON, solicitar confirmação e executar operações locais do Android e do Room. |
+| Comandos locais | `:engines:tool` | Interpretar comandos pt-BR e encaminhar chamadas pelo mesmo executor antes de considerar a Llama. |
 | Automation | `:engines:automation` | Coordenar transições seguras de energia e abrir aplicativos autorizados por Intent. |
 | Smart Home | `:engines:smart-home` | Expor o contrato SmartHomeProvider e o adaptador opcional Home Assistant por HTTPS. |
 | Internet | `:engines:internet` | Consultar destinos HTTPS públicos autorizados, estruturar dados externos e controlar quotas, cache e cancelamento. |

@@ -33,7 +33,7 @@ sealed class ToolParameter(val description: String) {
     }
 }
 
-enum class ToolPermission { AudioSettings, Notifications }
+enum class ToolPermission { AudioSettings, Notifications, Contacts, DirectCall, SilentPolicy }
 
 data class ToolCall(val name: String, val parameters: Map<String, ToolValue>) {
     fun text(name: String) = (parameters.getValue(name) as ToolValue.Text).value
@@ -47,6 +47,9 @@ data class ToolDefinition(
     val permissions: Set<ToolPermission> = emptySet(),
     val needsConfirmation: Boolean = false,
     val timeoutMillis: Long? = null,
+    val localOnly: Boolean = false,
+    val privateTurn: Boolean = false,
+    val prepare: (suspend (ToolCall) -> ToolPreparation)? = null,
     val execute: suspend (ToolCall) -> ToolResult,
 )
 
@@ -67,4 +70,9 @@ data class ToolResult(
     }
 }
 
-data class ToolApproval(val call: ToolCall, val permissions: Set<ToolPermission>)
+data class ToolApproval(val call: ToolCall, val permissions: Set<ToolPermission>, val message: String? = null)
+
+sealed interface ToolPreparation {
+    data class Ready(val message: String, val execute: suspend () -> ToolResult) : ToolPreparation
+    data class Rejected(val result: ToolResult) : ToolPreparation
+}

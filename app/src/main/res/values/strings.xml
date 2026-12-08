@@ -103,7 +103,7 @@
     <string name="ai_error_runtime">O modelo não concluiu a geração. Confira a variante, o tokenizer e a versão de exportação.</string>
     <string name="voice_start">Falar com o JARVIS</string>
     <string name="voice_stop">Parar conversa por voz</string>
-    <string name="voice_model_needed">Importe um modelo na tela Chat para conversar por voz.</string>
+    <string name="voice_model_needed">Comandos locais por voz estão disponíveis. Para conversação livre, importe a Llama no Chat.</string>
     <string name="voice_route_local">Reconhecimento pelo serviço no dispositivo.</string>
     <string name="voice_route_system">Reconhecimento pelo serviço do Android. O áudio pode ser enviado pela internet.</string>
     <string name="voice_local_installed">Reconhecimento local pt-BR instalado.</string>

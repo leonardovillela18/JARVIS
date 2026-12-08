@@ -1,6 +1,7 @@
 package br.com.jarvis
 
 import android.app.Application
+import android.app.KeyguardManager
 import br.com.jarvis.ai.AIEngine
 import br.com.jarvis.ai.ExecuTorchAIEngine
 import br.com.jarvis.ai.ModelManager
@@ -10,7 +11,12 @@ import br.com.jarvis.voice.AndroidVoiceEngine
 import br.com.jarvis.tool.AgentOrchestrator
 import br.com.jarvis.tool.AndroidTools
 import br.com.jarvis.tool.ToolExecutor
+import br.com.jarvis.tool.AndroidNativeTools
+import br.com.jarvis.tool.LocalCommandEngine
+import br.com.jarvis.tool.ToolResult
+import br.com.jarvis.tool.ToolStatus
 import br.com.jarvis.update.UpdateEngine
+import br.com.jarvis.update.UpdateStatus
 
 class JarvisApplication : Application() {
     val memory by lazy { RoomMemoryRepository(this) }
@@ -24,10 +30,30 @@ class JarvisApplication : Application() {
     var toolForeground = false
     val agent by lazy {
         val tools = AndroidTools(this, memory)
-        val registry = tools.registry(SmartHomeTools(smartHome).definitions() + InternetTools(internet).definitions())
+        val native = AndroidNativeTools(this, memory, { toolForeground }) {
+            if (!updates.state.value.configured) {
+                ToolResult(ToolStatus.Unavailable, "O canal de atualizações não está configurado.")
+            } else {
+                updates.check()
+                val current = updates.state.value
+                when (current.status) {
+                    UpdateStatus.Available, UpdateStatus.Ready -> ToolResult.success(
+                        "Versão " + current.latest?.versionName + " disponível em Configurações, Atualizações.",
+                    )
+                    UpdateStatus.Current -> ToolResult.success("A versão instalada está em dia, senhor.")
+                    UpdateStatus.NoRelease -> ToolResult(ToolStatus.Unavailable, "O canal não informou uma versão publicada.")
+                    else -> ToolResult(ToolStatus.Unavailable, "Não foi possível confirmar uma atualização. Veja Configurações, Atualizações.")
+                }
+            }
+        }
+        val registry = tools.registry(
+            SmartHomeTools(smartHome).definitions() + InternetTools(internet).definitions() + native.definitions(),
+        )
         AgentOrchestrator(
-            aiEngine, registry, ToolExecutor(registry, tools.permissions(), { toolForeground }),
-            memory = memory, audit = memory::recordTool,
+            aiEngine, registry, ToolExecutor(registry, tools.permissions(), {
+                toolForeground && !getSystemService(KeyguardManager::class.java).isDeviceLocked
+            }),
+            memory = memory, audit = memory::recordTool, localCommands = LocalCommandEngine(),
         )
     }
 }

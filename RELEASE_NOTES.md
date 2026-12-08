@@ -1,4 +1,5 @@
 # Alterações do JARVIS
 
-- Adicionada a seção Atualizações às configurações.
-- O canal OTA verifica a versão, valida a integridade do APK e abre o instalador do Android mediante ação do usuário.
+- Comandos locais por voz e texto sem precisar instalar a Llama.
+- Controles nativos de lanterna, agenda, discador, relógio, áudio, aplicativos, configurações e consulta de atualizações.
+- Botões de teste e informações de permissão na tela Habilidades.

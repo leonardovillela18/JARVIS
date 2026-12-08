@@ -37,10 +37,26 @@ class ToolExecutor(
             return ToolResult(ToolStatus.PermissionDenied, "O Android não concedeu a permissão necessária.")
         }
         return try {
+            val prepared = if (tool.prepare != null) {
+                when (val proposal = withTimeoutOrNull(executionMillis) { tool.prepare.invoke(validated) }) {
+                    null -> return ToolResult(ToolStatus.Timeout, "A consulta excedeu o prazo.")
+                    is ToolPreparation.Rejected -> return proposal.result
+                    is ToolPreparation.Ready -> {
+                        when (withTimeoutOrNull(approvalMillis) { confirm(ToolApproval(validated, emptySet(), proposal.message)) }) {
+                            null -> return ToolResult(ToolStatus.Timeout, "O prazo para confirmar a ação terminou.")
+                            false -> return ToolResult(ToolStatus.Declined, "A ação não foi autorizada.")
+                            true -> Unit
+                        }
+                        if (!isForeground()) return unavailable()
+                        if (!permissions.permits(tool)) return ToolResult(ToolStatus.PermissionDenied, "A permissão foi revogada.")
+                        proposal.execute
+                    }
+                }
+            } else null
             withTimeoutOrNull(tool.timeoutMillis ?: executionMillis) {
                 currentCoroutineContext().ensureActive()
                 onExecuting()
-                tool.execute(validated)
+                if (prepared != null) prepared() else tool.execute(validated)
             } ?: ToolResult(ToolStatus.Timeout, "A execução excedeu o prazo. O efeito não pôde ser confirmado.")
         } catch (error: CancellationException) {
             throw error

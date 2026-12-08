@@ -1,8 +1,12 @@
 package br.com.jarvis.ui
 
 import android.Manifest
+import android.app.NotificationManager
+import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -30,37 +34,60 @@ import br.com.jarvis.tool.ToolValue
 @Composable
 internal fun ToolApprovalDialog(approval: ToolApproval, onDecision: (ToolApproval, Boolean) -> Unit) {
     val context = LocalContext.current
-    val needsNotifications = Build.VERSION.SDK_INT >= 33 && ToolPermission.Notifications in approval.permissions
-    var canNotify by remember(approval) {
-        mutableStateOf(!needsNotifications ||
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    val permissions = buildList {
+        if (Build.VERSION.SDK_INT >= 33 && ToolPermission.Notifications in approval.permissions) {
+            add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (ToolPermission.Contacts in approval.permissions) add(Manifest.permission.READ_CONTACTS)
+        if (ToolPermission.DirectCall in approval.permissions) add(Manifest.permission.CALL_PHONE)
     }
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        canNotify = it
+    fun missingPermissions() = permissions.filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+    var missing by remember(approval) { mutableStateOf(missingPermissions()) }
+    val hasPolicy = ToolPermission.SilentPolicy !in approval.permissions ||
+        context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
+    val requestPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        missing = missingPermissions()
     }
+    var settingsUnavailable by remember(approval) { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { onDecision(approval, false) },
         title = { Text(stringResource(R.string.tool_confirm_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(approval.call.name.confirmLabel))
-                approval.call.parameters.forEach { (name, value) ->
+                Text(approval.message ?: stringResource(approval.call.name.confirmLabel))
+                if (approval.message == null) approval.call.parameters.forEach { (name, value) ->
                     val text = when (value) {
                         is ToolValue.Integer -> value.value.toString()
                         is ToolValue.Text -> value.value
                     }
                     Text(stringResource(R.string.tool_argument, name, text))
                 }
-                if (!canNotify) {
-                    Text(stringResource(R.string.tool_notification_needed))
-                    TextButton(onClick = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
-                        Text(stringResource(R.string.tool_notification_grant))
+                if (missing.isNotEmpty()) {
+                    if (Manifest.permission.READ_CONTACTS in missing) Text(stringResource(R.string.native_contacts_permission))
+                    if (Manifest.permission.CALL_PHONE in missing) Text(stringResource(R.string.native_call_permission))
+                    if (Manifest.permission.POST_NOTIFICATIONS in missing) Text(stringResource(R.string.tool_notification_needed))
+                    TextButton(onClick = { requestPermissions.launch(missing.toTypedArray()) }) {
+                        Text(stringResource(R.string.native_permission_grant))
                     }
+                }
+                if (!hasPolicy) {
+                    Text(stringResource(R.string.native_policy_needed))
+                    TextButton(onClick = {
+                        try {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                            onDecision(approval, false)
+                        } catch (_: ActivityNotFoundException) {
+                            settingsUnavailable = true
+                        }
+                    }) {
+                        Text(stringResource(R.string.native_policy_open))
+                    }
+                    if (settingsUnavailable) Text(stringResource(R.string.native_policy_unavailable))
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onDecision(approval, true) }, enabled = canNotify) {
+            Button(onClick = { onDecision(approval, true) }, enabled = missing.isEmpty() && hasPolicy) {
                 Text(stringResource(R.string.tool_confirm))
             }
         },
@@ -82,5 +109,10 @@ private val String.confirmLabel: Int get() = when (this) {
     "listarDispositivos" -> R.string.smart_list
     "controlarDispositivo" -> R.string.smart_control
     "consultarPagina", "pesquisarInternet", "consultarClima", "consultarApi" -> R.string.internet_confirm
+    "consultarContato", "discarContato" -> R.string.native_confirm_contact
+    "ligacaoDiretaContato" -> R.string.native_confirm_direct
+    "salvarApelidoContato", "removerApelidoContato" -> R.string.native_confirm_alias
+    "configurarAlarme", "configurarTemporizador" -> R.string.native_confirm_clock
+    "ativarSilencioso" -> R.string.native_confirm_silent
     else -> R.string.tool_confirm_title
 }

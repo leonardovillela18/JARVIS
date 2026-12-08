@@ -10,7 +10,7 @@ class ToolRegistry(definitions: List<ToolDefinition>) {
 
     fun lookup(name: String): ToolDefinition? = tools[name]
 
-    internal val promptSchema = tools.values.joinToString("\n", prefix = "\n") { tool ->
+    internal val promptSchema = tools.values.filterNot { it.localOnly }.joinToString("\n", prefix = "\n") { tool ->
         val arguments = tool.parameters.entries.joinToString(", ") { (name, parameter) ->
             "$name: ${parameter.schema()["type"]} (${parameter.description})"
         }

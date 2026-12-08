@@ -1,0 +1,140 @@
+package br.com.jarvis.tool
+
+import java.text.Normalizer
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
+
+sealed interface LocalCommand {
+    data class Execute(val call: ToolCall) : LocalCommand
+    data class Clarify(val message: String, val privateTurn: Boolean = false) : LocalCommand
+    data object Unknown : LocalCommand
+}
+
+class LocalCommandEngine(private val elapsedNanos: () -> Long = System::nanoTime) {
+    private val waitingForContact = AtomicLong(Long.MIN_VALUE)
+
+    fun interpret(input: String): LocalCommand {
+        val text = normalizeCommand(input).replaceFirst(Regex("^jarvis(?:[,!:.]+\\s*|\\s+|$)"), "")
+            .trimEnd('.', '?', '!').replace(Regex("(?:,? por favor)$"), "")
+            .replaceFirst(Regex("^(?:por favor,? |pode |voce pode )"), "").trim()
+        val now = elapsedNanos()
+        val askedAt = waitingForContact.getAndSet(Long.MIN_VALUE)
+        if (text.isBlank()) return clarify("Diga o que deseja fazer, senhor.")
+        if (text.startsWith("nao ") || text.contains(" ou ")) {
+            return clarify("Diga uma única ação que deseja executar.", privateTurn = true)
+        }
+        fun captured(pattern: String) = Regex(pattern).matchEntire(text)?.groupValues?.get(1)
+        if (!text.startsWith("nao ") && Regex("\\b(?:e (?:ligue|liga|desligue|desliga|abra|abre|configure|ative|desative|ajuste)|depois)\\b")
+                .containsMatchIn(text)) return clarify("Peça uma ação de cada vez, senhor.")
+        if (text in setOf("ligue", "ligar", "ligue para", "liga pra", "ligar para")) {
+            waitingForContact.set(now)
+            return clarify("Para quem devo ligar? Diga «para» e o nome do contato.", privateTurn = true)
+        }
+        if (askedAt != Long.MIN_VALUE && now - askedAt in 0..30_000_000_000L) {
+            captured("(?:para|pra) (.+)")?.let {
+                if (personPattern.matches(it)) return call("discarContato", "nome" to ToolValue.Text(it))
+            }
+        }
+        when (text) {
+            "ligar lanterna", "ligar a lanterna", "ligue a lanterna", "liga a lanterna", "ative a lanterna", "ativar a lanterna",
+            "acenda a lanterna", "ligue lanterna" -> return call("ligarLanterna")
+            "desligar lanterna", "desligar a lanterna", "desligue a lanterna", "desliga a lanterna", "apague a lanterna",
+            "desative a lanterna", "desligue lanterna", "apagar a lanterna" -> return call("desligarLanterna")
+            "a lanterna esta ligada", "a lanterna esta desligada", "estado da lanterna", "consultar lanterna" ->
+                return call("estadoLanterna")
+            "abra o discador", "abrir discador", "abre o discador", "abra o telefone" -> return call("abrirDiscador")
+            "abra a camera", "abre a camera", "abrir camera", "abrir a camera" -> return call("abrirCamera")
+            "modo silencioso", "ativar modo silencioso", "ative o modo silencioso", "coloque no modo silencioso" ->
+                return call("ativarSilencioso")
+            "verificar atualizacoes", "verifique atualizacoes", "verifique as atualizacoes do jarvis",
+            "verificar atualizacoes do jarvis", "tem atualizacao do jarvis" -> return call("verificarAtualizacoes")
+            "bateria", "consultar bateria", "consulte a bateria", "como esta a bateria", "quanto de bateria resta", "qual o nivel da bateria" ->
+                return call("consultarBateria")
+            "armazenamento", "consultar armazenamento", "consulte o armazenamento", "quanto espaco livre", "quanto espaco livre tenho" ->
+                return call("consultarArmazenamento")
+            "que horas sao", "qual a hora", "consultar hora" -> return call("consultarHora")
+            "qual a data", "que dia e hoje", "consultar data" -> return call("consultarData")
+        }
+        captured("(?:faca|inicie) (?:uma )?ligacao direta (?:para|pra) (.+)")?.let {
+            if (personPattern.matches(it)) return call("ligacaoDiretaContato", "nome" to ToolValue.Text(it))
+            return clarify("Informe o nome exato de um contato salvo no aparelho.", privateTurn = true)
+        }
+        captured("(?:ligue|liga|ligar|telefone) (?:para|pra) (.+)")?.let {
+            if (personPattern.matches(it)) return call("discarContato", "nome" to ToolValue.Text(it))
+            return clarify("Informe o nome exato de um contato salvo no aparelho.", privateTurn = true)
+        }
+        captured("(?:consulte|consultar|procure|encontre) (?:o contato|na agenda) (.+)")?.let {
+            if (personPattern.matches(it)) return call("consultarContato", "nome" to ToolValue.Text(it))
+            return clarify("Informe um nome de contato válido.", privateTurn = true)
+        }
+        Regex("(?:defina|salve|cadastre) (?:o )?apelido (.+?) para (.+)").matchEntire(text)?.let {
+            val (alias, name) = it.destructured
+            if (personPattern.matches(alias) && personPattern.matches(name)) {
+                return call("salvarApelidoContato", "apelido" to ToolValue.Text(alias), "nome" to ToolValue.Text(name))
+            }
+            return clarify("Informe um apelido e um nome de contato válidos.", privateTurn = true)
+        }
+        captured("(?:remova|apague) (?:o )?apelido (.+)")?.let {
+            if (personPattern.matches(it)) return call("removerApelidoContato", "apelido" to ToolValue.Text(it))
+            return clarify("Informe um apelido válido.", privateTurn = true)
+        }
+        captured("(?:abra|abrir|abre) (?:as )?configuracoes (?:de |do |da )?(.+)")?.let {
+            val destination = settings[it]
+                ?: return clarify("Escolha Wi-Fi, Bluetooth, tela, som, bateria ou aplicativos.")
+            return call("abrirConfiguracao", "tela" to ToolValue.Text(destination))
+        }
+        captured("(?:abra|abrir|abre) (?:o aplicativo |o app |o |a )?(.+)")?.let {
+            if (it in setOf("configuracoes", "as configuracoes", "aplicativo", "app")) {
+                return clarify("Qual aplicativo ou configuração devo abrir?")
+            }
+            if (it.length <= 80) return call("abrirAplicativo", "nome" to ToolValue.Text(it))
+            return clarify("Informe apenas o nome do aplicativo.")
+        }
+        Regex("(?:ajuste|ajustar|coloque|defina|mude) (?:o )?volume (?:para |em )?(\\d{1,3})\\s*(?:%|por cento)?")
+            .matchEntire(text)?.let {
+                val value = it.groupValues[1].toInt()
+                if (value in 0..100) return call("ajustarVolume", "percentual" to ToolValue.Integer(value))
+                return clarify("Escolha um volume de zero a cem por cento.")
+            }
+        Regex("(?:crie|configure|defina|programe|coloque) (?:um )?(?:alarme|despertador) (?:para |as )?(?:as )?(\\d{1,2})(?:(?::|h| e )(\\d{2}))?(?: horas?)?")
+            .matchEntire(text)?.let {
+                val hour = it.groupValues[1].toInt()
+                val minute = it.groupValues[2].toIntOrNull() ?: 0
+                if (hour in 0..23 && minute in 0..59) return call("configurarAlarme",
+                    "hora" to ToolValue.Integer(hour), "minuto" to ToolValue.Integer(minute))
+                return clarify("Informe um horário entre 00:00 e 23:59.")
+            }
+        Regex("(?:crie|configure|defina|inicie|coloque) (?:um )?(?:timer|temporizador) (?:de |para )?(\\d{1,5}) (segundos?|minutos?|horas?)")
+            .matchEntire(text)?.let {
+                val scale = when (it.groupValues[2].first()) { 'h' -> 3600; 'm' -> 60; else -> 1 }
+                val seconds = it.groupValues[1].toInt() * scale
+                if (seconds in 1..86400) return call("configurarTemporizador", "segundos" to ToolValue.Integer(seconds))
+                return clarify("Informe uma duração entre um segundo e 24 horas.")
+            }
+        return when {
+            Regex("\\b(ligue|ligar|ligacao|contato|apelido|telefone)\\b").containsMatchIn(text) &&
+                !text.contains("computador") -> clarify("Para ligar, diga o nome do contato. Para buscar, diga «consulte o contato» e o nome.", privateTurn = true)
+            Regex("\\b(lanterna|volume|alarme|despertador|timer|temporizador)\\b").containsMatchIn(text) ->
+                clarify("Informe a ação e, se necessário, o horário, a duração ou a intensidade.")
+            else -> LocalCommand.Unknown
+        }
+    }
+
+    private fun clarify(message: String, privateTurn: Boolean = false): LocalCommand =
+        LocalCommand.Clarify(message, privateTurn)
+
+    private fun call(name: String, vararg arguments: Pair<String, ToolValue>) =
+        LocalCommand.Execute(ToolCall(name, mapOf(*arguments)))
+
+    private companion object {
+        val personPattern = Regex("[a-z0-9][a-z0-9 .'-]{0,79}")
+        val settings = mapOf(
+            "wi-fi" to "wifi", "wifi" to "wifi", "bluetooth" to "bluetooth", "tela" to "tela",
+            "som" to "som", "bateria" to "bateria", "aplicativos" to "aplicativos",
+        )
+    }
+}
+
+internal fun normalizeCommand(value: String): String =
+    Normalizer.normalize(value, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        .lowercase(Locale.ROOT).trim().replace(Regex("\\s+"), " ")

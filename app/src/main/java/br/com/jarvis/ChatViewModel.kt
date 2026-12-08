@@ -24,6 +24,7 @@ import br.com.jarvis.voice.VoiceFailure
 import br.com.jarvis.voice.VoiceSupport
 import br.com.jarvis.tool.AgentOrchestrator
 import br.com.jarvis.tool.ToolApproval
+import br.com.jarvis.tool.ToolCall
 import br.com.jarvis.tool.ToolResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.coroutineScope
 
 enum class VoicePhase { Idle, Preparing, Listening, Transcribing, Responding, Speaking }
 
@@ -142,13 +144,23 @@ class ChatViewModel(
         confirmation?.complete(false)
     }
 
-    private suspend fun awaitApproval(approval: ToolApproval): Boolean {
+    private suspend fun awaitApproval(approval: ToolApproval): Boolean = coroutineScope {
         val decision = CompletableDeferred<Boolean>()
         confirmation = decision
         mutableState.update { it.copy(approval = approval) }
-        return try {
+        val prompt = approval.message?.takeIf { state.value.voice.phase == VoicePhase.Responding }?.let { message ->
+            launch {
+                try {
+                    speechEngine.speak(message, state.value.voice.options) { }
+                } catch (failure: SpeechException) {
+                    updateVoice { it.copy(speechFailure = failure.reason) }
+                }
+            }
+        }
+        try {
             decision.await()
         } finally {
+            prompt?.cancel()
             confirmation = null
             mutableState.update { it.copy(approval = null) }
         }
@@ -156,7 +168,7 @@ class ChatViewModel(
 
     fun send() {
         val previous = state.value
-        if (previous.busy || !previous.hasModel || previous.draft.isBlank()) return
+        if (previous.busy || previous.draft.isBlank()) return
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             runTurn(previous.draft.trim(), clearDraft = true)
         }
@@ -164,7 +176,7 @@ class ChatViewModel(
 
     fun startVoice() {
         val previous = state.value
-        if (previous.busy || !previous.hasModel) return
+        if (previous.busy) return
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             updateVoice { it.copy(phase = VoicePhase.Preparing, transcript = "", response = "",
                 failure = null, speechFailure = null, route = null) }
@@ -276,10 +288,12 @@ class ChatViewModel(
                 onExecuting = { mutableState.update { it.copy(toolExecuting = true) } },
                 onResult = { result -> mutableState.update { it.copy(toolExecuting = false, toolResult = result, partial = "") } },
                 onText = { delta -> mutableState.update { it.copy(partial = it.partial + delta) } },
+                modelAvailable = previous.hasModel,
             )
             response = answer.text
             val notice = try {
-                if (memory.recordTurn(message, answer.text, answer.carryContext)) null else MemoryNotice.Credential
+                if (!answer.persist || memory.recordTurn(message, answer.text, answer.carryContext)) null
+                else MemoryNotice.Credential
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -287,7 +301,7 @@ class ChatViewModel(
             }
             mutableState.update {
                 it.copy(metrics = answer.metrics, memoryNotice = notice,
-                    unsaved = if (notice != null) ChatTurn(message, answer.text, false) else null)
+                    unsaved = if (notice != null || !answer.persist) ChatTurn(message, answer.text, false) else null)
             }
         } catch (error: AIException) {
             mutableState.update { it.copy(error = error.reason) }
@@ -302,6 +316,21 @@ class ChatViewModel(
             }
         }
         return response
+    }
+
+    fun testTool(call: ToolCall, label: String) {
+        if (state.value.busy) return
+        generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            mutableState.update { it.copy(pending = label, toolResult = null, error = null) }
+            try {
+                agent.executeLocal(call, ::awaitApproval,
+                    onExecuting = { mutableState.update { it.copy(toolExecuting = true) } },
+                    onResult = { result -> mutableState.update { it.copy(toolResult = result) } },
+                )
+            } finally {
+                mutableState.update { it.copy(pending = null, toolExecuting = false) }
+            }
+        }
     }
 
     private fun manage(operation: suspend () -> Unit) {

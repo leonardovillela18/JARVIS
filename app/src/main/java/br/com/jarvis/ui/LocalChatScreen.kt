@@ -49,7 +49,6 @@ import kotlin.math.roundToInt
 internal fun LocalChatScreen(state: ChatState, model: ChatViewModel, onStartVoice: () -> Unit) {
     var confirmClear by rememberSaveable { mutableStateOf(false) }
     val busy = state.busy
-    val installed = state.hasModel
     ModelPanel(state, model, busy)
 
     state.error?.let { error ->
@@ -71,7 +70,7 @@ internal fun LocalChatScreen(state: ChatState, model: ChatViewModel, onStartVoic
                 Text(stringResource(R.string.internet_source, source.title, source.url), color = Steel)
             }
         }
-        if (installed) {
+        run {
             val activeVoice = state.voice.phase != VoicePhase.Idle
             TextButton(
                 onClick = if (activeVoice) model::stopVoice else onStartVoice,
@@ -101,7 +100,7 @@ internal fun LocalChatScreen(state: ChatState, model: ChatViewModel, onStartVoic
                 Message(R.string.app_name, it.assistant)
             }
         }
-        if (installed) {
+        run {
             OutlinedTextField(
                 value = state.draft,
                 onValueChange = model::edit,

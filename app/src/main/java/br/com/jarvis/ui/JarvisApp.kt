@@ -138,7 +138,10 @@ internal fun JarvisApp(
                                 homeState, animate, onAcknowledge, onRetry, chatState, onStartVoice, chat::stopVoice,
                             )
                             Destination.Chat -> LocalChatScreen(chatState, chat, onStartVoice)
-                            Destination.Skills -> SkillsScreen()
+                            Destination.Skills -> {
+                                NativeSkills(chatState, chat::testTool)
+                                SkillsScreen()
+                            }
                             Destination.Devices -> devices()
                             Destination.Memories -> {
                                 MemoriesScreen(homeState, onRetry)

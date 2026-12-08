@@ -16,7 +16,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-data class AgentAnswer(val text: String, val metrics: GenerationMetrics?, val carryContext: Boolean = true)
+data class AgentAnswer(val text: String, val metrics: GenerationMetrics?, val carryContext: Boolean = true,
+    val persist: Boolean = true)
 
 class AgentOrchestrator(
     private val engine: AIEngine,
@@ -25,6 +26,7 @@ class AgentOrchestrator(
     private val inferenceMillis: Long = 90_000,
     private val memory: MemoryRetriever? = null,
     private val audit: suspend (String, String) -> Unit = { _, _ -> },
+    private val localCommands: LocalCommandEngine? = null,
 ) {
     suspend fun respond(
         request: ChatRequest,
@@ -32,7 +34,17 @@ class AgentOrchestrator(
         onExecuting: () -> Unit = {},
         onResult: (ToolResult) -> Unit = {},
         onText: (String) -> Unit = {},
+        modelAvailable: Boolean = true,
     ): AgentAnswer {
+        when (val local = localCommands?.interpret(request.message)) {
+            is LocalCommand.Execute -> return executeLocal(local.call, confirm, onExecuting, onResult)
+            is LocalCommand.Clarify -> return AgentAnswer(local.message, null, false, !local.privateTurn)
+            else -> Unit
+        }
+        if (!modelAvailable) return AgentAnswer(
+            "Não reconheci esse comando local, senhor. Veja os exemplos em Habilidades ou importe a Llama para conversar.",
+            null, false,
+        )
         val matches = ignoreStorageFailure { memory?.retrieve(request.message) }.orEmpty()
         val contextualRequest = request.copy(memoryContext = matches.takeIf { it.isNotEmpty() }?.let(Gson()::toJson))
         val decision = generate(contextualRequest.copy(
@@ -45,6 +57,12 @@ class AgentOrchestrator(
         val raw = decision.text.trim()
         if (!looksStructured(raw)) return decision
         val call = ToolCallJson.parse(raw)
+        val definition = call?.let { registry.lookup(it.name) }
+        if (definition?.localOnly == true) {
+            val denied = ToolResult(ToolStatus.Unavailable, "Essa ferramenta só aceita comandos locais explícitos.")
+            onResult(denied)
+            return AgentAnswer(denied.message, decision.metrics, false, !definition.privateTurn)
+        }
         val result = if (call == null) {
             ToolResult(ToolStatus.InvalidCall, "O modelo retornou uma chamada inválida. Nenhuma ferramenta foi acionada.")
         } else {
@@ -78,6 +96,21 @@ class AgentOrchestrator(
             return AgentAnswer(result.message, reply.metrics, carryContext)
         }
         return reply.copy(carryContext = carryContext)
+    }
+
+    suspend fun executeLocal(
+        call: ToolCall,
+        confirm: suspend (ToolApproval) -> Boolean,
+        onExecuting: () -> Unit = {},
+        onResult: (ToolResult) -> Unit = {},
+    ): AgentAnswer {
+        val definition = registry.lookup(call.name)
+        val result = executor.execute(call, confirm, onExecuting)
+        if (definition != null && !definition.privateTurn) {
+            withContext(NonCancellable) { ignoreStorageFailure { audit(call.name, result.status.name) } }
+        }
+        onResult(result)
+        return AgentAnswer(result.message, null, carryContext = false, persist = definition?.privateTurn != true)
     }
 
     private suspend fun generate(request: ChatRequest, onText: ((String) -> Unit)? = null): AgentAnswer = withTimeoutOrNull(inferenceMillis) {

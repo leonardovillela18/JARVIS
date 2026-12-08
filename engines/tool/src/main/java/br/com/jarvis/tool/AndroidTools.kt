@@ -35,6 +35,9 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
                 (Build.VERSION.SDK_INT < 33 ||
                     app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
                     app.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+            ToolPermission.Contacts -> app.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+            ToolPermission.DirectCall -> app.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+            ToolPermission.SilentPolicy -> app.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
         }
     }
 
@@ -72,7 +75,7 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val matches = app.packageManager.queryIntentActivities(launcher, 0)
             .filter { it.activityInfo.packageName != app.packageName &&
-                (it.loadLabel(app.packageManager).toString().equals(name, ignoreCase = true) ||
+                (normalizeCommand(it.loadLabel(app.packageManager).toString()) == normalizeCommand(name) ||
                     it.activityInfo.packageName.equals(name, ignoreCase = true)) }
             .groupBy { it.activityInfo.packageName }
         val match = matches.values.singleOrNull()?.firstOrNull()

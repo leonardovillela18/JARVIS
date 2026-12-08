@@ -1,5 +1,12 @@
 # Progresso
 
+## Comandos locais e controle nativo do Android
+
+- Voz e texto passaram a aceitar comandos explícitos em pt-BR sem Llama. Chamadas locais usam o executor comum com permissões, confirmação, checagem de primeiro plano e bloqueio. A tela Habilidades lista ações e oferece testes individuais.
+- Implementados CameraManager para lanterna, ContactsContract para agenda, discagem padrão e direta opcional, aliases no Room, Intents para câmera, Relógio e configurações, controles de áudio e consulta OTA. O esquema Room e o canal OTA foram preservados.
+- O Wrapper registrou 54 testes aprovados, incluindo seis novos de interpretação, fallback e confirmação, e o teste HTTPS existente. A verificação de sensores, permissões, voz, ligações e comportamento dos Intents depende de aparelho físico. [Comandos e roteiro de validação](LOCAL_COMMANDS.md)
+- Os builds debug e release concluíram. O APK local `dist/jarvis-0.1.1003-local.1.apk` passou por verificação de assinatura com o certificado permanente e alinhamento de 16 KiB. Usa o código 1003 para teste por ADB sobre a release pública 1003. A próxima publicação deve usar código superior. O ADB não listou aparelho conectado.
+
 ## Provisionamento do CI/CD e do ambiente Windows
 
 - GitHub CLI autenticado no Gerenciador de Credenciais. O repositório fonte foi confirmado como privado e o repositório público `leonardovillela18/JARVIS-Releases` foi criado com README inicial. A variável do destino OTA foi cadastrada no repositório privado.

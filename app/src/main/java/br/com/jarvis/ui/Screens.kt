@@ -93,7 +93,7 @@ internal fun HomeScreen(
             val action = stringResource(if (activeVoice) R.string.voice_stop else R.string.voice_start)
             FilledIconButton(
                 onClick = if (activeVoice) onStopVoice else onStartVoice,
-                enabled = activeVoice || (chat.hasModel && !chat.busy),
+                enabled = activeVoice || !chat.busy,
                 modifier = Modifier.size(64.dp).semantics { contentDescription = action },
             ) {
                 MicrophoneGlyph(activeVoice)
