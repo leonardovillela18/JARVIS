@@ -1,5 +1,8 @@
 # Alterações do JARVIS
 
+- Se a voz estiver sendo transcrita com palavras erradas, você pode escolher **Preferir o reconhecimento do Android** em Configurações e testar novamente pelo microfone. O serviço pode usar a internet.
+- O JARVIS sugere ao reconhecedor frases em português para abrir aplicativos, como “abrir Instagram”, quando o serviço aceita essas sugestões.
+
 - O JARVIS lê em voz alta as respostas a comandos digitados e aos testes de Habilidades.
 - Quando o reconhecimento de voz falha ao se conectar, o JARVIS pode orientar a digitar o comando no Chat.
 - Se o reconhecedor local falhar, a tela oferece o serviço alternativo do Android com autorização e novo toque no microfone. O código do erro ajuda a identificar falhas do provedor.

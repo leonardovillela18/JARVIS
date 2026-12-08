@@ -16,10 +16,9 @@ class VoiceException(val reason: VoiceFailure, cause: Throwable? = null, val and
     Exception(reason.name, cause)
 
 data class VoiceSupport(val offline: OfflineRecognition, val systemAvailable: Boolean) {
-    fun route(allowSystem: Boolean, localFailed: Boolean = false): RecognitionRoute? = when {
-        allowSystem && systemAvailable && localFailed -> RecognitionRoute.System
-        offline == OfflineRecognition.Installed || offline == OfflineRecognition.ServiceAvailable -> RecognitionRoute.OnDevice
+    fun route(allowSystem: Boolean): RecognitionRoute? = when {
         allowSystem && systemAvailable -> RecognitionRoute.System
+        offline == OfflineRecognition.Installed || offline == OfflineRecognition.ServiceAvailable -> RecognitionRoute.OnDevice
         else -> null
     }
 }

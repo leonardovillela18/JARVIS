@@ -1,5 +1,19 @@
 # Progresso
 
+## Transcrição imprecisa em comandos de voz
+
+- O serviço padrão do Android pode ser escolhido explicitamente em Configurações quando a transcrição local vier errada, mesmo com o reconhecedor local disponível. A captura seguinte exige novo toque no microfone, e a interface informa o possível uso de rede.
+- A solicitação pt-BR inclui sugestões opcionais de abertura de aplicativos, como “abrir Instagram”. O efeito depende do provedor e precisa ser comparado no celular com os demais comandos de voz.
+- `gradlew.bat --console=plain --init-script <script temporário> testDebugUnitTest :app:assembleDebug`, com `JARVIS_INTERNET_SMOKE=1`, concluiu com 57 testes aprovados, zero falhas e zero ignorados. O APK debug foi gerado sem assinatura e a validação da transcrição no celular segue pendente.
+- A verificação pelo Wrapper foi repetida para preparar a atualização OTA e concluiu com `BUILD SUCCESSFUL`, reutilizando os resultados de teste e build já validados.
+
+## Validação no novo Windows em 8 de dezembro de 2026
+
+- `git ls-remote origin refs/heads/main` confirmou que `main`, `origin/main` e a referência no GitHub apontavam para `9ba446e`. O commit `2c06488`, já incluído nesse histórico, adicionou a recuperação de falhas de reconhecimento. O manifesto do canal OTA confirma a versão `0.1.1005` (código `1005`) e as notas da release incluem a alternativa de voz.
+- Instalados Microsoft OpenJDK 17.0.10, Android SDK Platform 36, Build Tools 35.0.0 e Platform Tools 37.0.3. `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` e o `PATH` foram configurados no perfil de usuário. `gradlew.bat --version` confirmou o Gradle 8.13. O download inicial precisou usar o repositório de certificados do Windows para resolver a falha TLS do Java.
+- `gradlew.bat --console=plain --init-script <script temporário> testDebugUnitTest :app:assembleDebug`, com `JARVIS_INTERNET_SMOKE=1`, concluiu com 57 testes aprovados, incluindo HTTPS, e zero falhas, erros ou ignorados. O script desabilitou a assinatura somente para o build debug local, evitando a criação de uma keystore. O APK `app/build/outputs/apk/debug/app-debug-unsigned.apk` passou no `zipalign -c -P 16 4`. O `aapt dump badging` confirmou `br.com.jarvis`, versão `0.1.0` (código `1`), API mínima 29 e API alvo 36.
+- `adb devices -l` retornou uma lista vazia. A validação do reconhecedor local pt-BR, da alternativa do Android e da versão instalada continua pendente no celular.
+
 ## Recuperação de falha no reconhecimento de voz
 
 - O serviço local continua sendo a primeira escolha. Após uma falha recuperável, **Início** e **Chat** oferecem o serviço padrão do Android quando disponível. A opção exige consentimento e um novo toque no microfone. Uma falha de permissão, áudio ou ausência de fala não dispara essa alternativa.

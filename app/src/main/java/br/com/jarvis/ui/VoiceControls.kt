@@ -31,7 +31,7 @@ internal fun VoiceStatus(state: VoiceState, showResponse: Boolean, onAllowSystem
         RecognitionRoute.OnDevice -> R.string.voice_route_local
         RecognitionRoute.System -> R.string.voice_route_system
         null -> when {
-            state.support?.route(state.allowSystem, state.localServiceFailed) == RecognitionRoute.System ->
+            state.support?.route(state.allowSystem) == RecognitionRoute.System ->
                 R.string.voice_system_next
             state.localServiceFailed -> R.string.voice_local_recent_failure
             else -> state.support?.offline?.label
@@ -54,7 +54,8 @@ internal fun VoiceStatus(state: VoiceState, showResponse: Boolean, onAllowSystem
         Text(stringResource(R.string.voice_android_error_code, it), color = Steel,
             style = MaterialTheme.typography.bodySmall)
     }
-    if (state.phase == VoicePhase.Idle && state.localServiceFailed && state.support?.systemAvailable == true) {
+    if (state.phase == VoicePhase.Idle && (state.localServiceFailed || state.allowSystem) &&
+        state.support?.systemAvailable == true) {
         if (!state.allowSystem) {
             Text(stringResource(R.string.voice_system_audio_notice), color = Steel)
             TextButton(onClick = { onAllowSystem(true) }) { Text(stringResource(R.string.voice_allow_system)) }
@@ -77,8 +78,8 @@ internal fun VoiceSettings(state: ChatState, model: ChatViewModel) {
     JarvisPanel {
         Text(stringResource(R.string.voice_settings), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(voice.support?.offline.label), color = Steel)
-        Text(stringResource(R.string.voice_system_consent))
-        val consent = stringResource(R.string.voice_system_consent)
+        val consent = stringResource(R.string.voice_system_preference)
+        Text(consent)
         Switch(
             checked = voice.allowSystem,
             onCheckedChange = model::allowSystemRecognition,

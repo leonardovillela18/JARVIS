@@ -78,7 +78,11 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             })
-            recognizer.startListening(request(route))
+            recognizer.startListening(request(route).apply {
+                putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf(
+                    "abrir aplicativo", "abra o aplicativo", "abrir Instagram", "abra o Instagram",
+                ))
+            })
             withTimeoutOrNull(30_000) { result.await() } ?: throw VoiceException(VoiceFailure.Timeout)
         } catch (error: SecurityException) {
             throw VoiceException(VoiceFailure.Permission, error)

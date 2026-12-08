@@ -114,7 +114,7 @@
     <string name="voice_partial">Transcrição parcial: %1$s</string>
     <string name="voice_transcription">Você disse: %1$s</string>
     <string name="voice_settings">Reconhecimento de voz</string>
-    <string name="voice_system_consent">Permitir o serviço de reconhecimento do Android quando a opção local estiver indisponível ou falhar. Esse serviço pode enviar áudio pela internet.</string>
+    <string name="voice_system_preference">Preferir o reconhecimento do Android. Esse serviço pode enviar áudio pela internet.</string>
     <string name="voice_local_recent_failure">O serviço de reconhecimento local falhou nesta sessão.</string>
     <string name="voice_system_audio_notice">O serviço alternativo do Android pode enviar áudio pela internet.</string>
     <string name="voice_allow_system">Permitir alternativa do Android</string>

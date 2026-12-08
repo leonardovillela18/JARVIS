@@ -8,8 +8,8 @@ import org.junit.Test
 
 class VoiceSupportTest {
     @Test
-    fun localRecognizerTakesPriorityEvenWhenSystemIsAuthorized() {
-        assertEquals(RecognitionRoute.OnDevice, VoiceSupport(OfflineRecognition.Installed, true).route(true))
+    fun localRecognizerIsTheDefault() {
+        assertEquals(RecognitionRoute.OnDevice, VoiceSupport(OfflineRecognition.Installed, true).route(false))
         assertEquals(RecognitionRoute.OnDevice, VoiceSupport(OfflineRecognition.ServiceAvailable, false).route(false))
     }
 
@@ -21,11 +21,10 @@ class VoiceSupportTest {
     }
 
     @Test
-    fun failedLocalRecognizerYieldsToAnAuthorizedSystemOnTheNextRequest() {
+    fun explicitSystemChoiceWorksEvenWithAnAvailableLocalRecognizer() {
         val support = VoiceSupport(OfflineRecognition.Installed, true)
-        assertEquals(RecognitionRoute.OnDevice, support.route(false, localFailed = true))
-        assertEquals(RecognitionRoute.System, support.route(true, localFailed = true))
-        assertEquals(RecognitionRoute.OnDevice, support.copy(systemAvailable = false).route(true, localFailed = true))
+        assertEquals(RecognitionRoute.System, support.route(true))
+        assertEquals(RecognitionRoute.OnDevice, support.copy(systemAvailable = false).route(true))
     }
 
     @Test

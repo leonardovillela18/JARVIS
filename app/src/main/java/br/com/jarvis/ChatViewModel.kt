@@ -194,9 +194,9 @@ class ChatViewModel(
             mutableState.update { it.copy(error = null, toolResult = null) }
             try {
                 val voice = previous.voice
-                val refreshRequired = voice.support != null && voice.support.route(voice.allowSystem, voice.localServiceFailed) == null
+                val refreshRequired = voice.support != null && voice.support.route(voice.allowSystem) == null
                 val support = refreshSupport(force = refreshRequired)
-                val route = support.route(voice.allowSystem, voice.localServiceFailed)
+                val route = support.route(voice.allowSystem)
                     ?: throw VoiceException(if (support.systemAvailable) VoiceFailure.LocalUnavailable else VoiceFailure.Unavailable)
                 updateVoice { it.copy(route = route) }
                 val text = voiceEngine.recognize(
