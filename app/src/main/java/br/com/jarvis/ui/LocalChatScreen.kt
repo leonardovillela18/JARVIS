@@ -80,7 +80,7 @@ internal fun LocalChatScreen(state: ChatState, model: ChatViewModel, onStartVoic
                 activeVoice -> R.string.voice_stop
                 else -> R.string.voice_start
             })) }
-            VoiceStatus(state.voice, showResponse = false)
+            VoiceStatus(state.voice, showResponse = false, onAllowSystem = model::allowSystemRecognition)
         }
         val scroll = rememberScrollState()
         LaunchedEffect(scroll.maxValue, state.pending, state.turns.size) {

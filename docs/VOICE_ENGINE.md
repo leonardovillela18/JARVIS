@@ -8,7 +8,7 @@
 ## Privacidade e disponibilidade
 
 - No Android 12 ou superior, o Voice Engine consulta a disponibilidade de um serviço dedicado no dispositivo. A partir do Android 13, consulta também se o provedor informa pt-BR instalado. Se a consulta de idioma for inconclusiva, a interface informa que o serviço local existe e que o idioma ainda precisa ser confirmado.
-- O serviço padrão do Android só é usado quando a rota local está indisponível e o usuário autoriza essa alternativa em Configurações. Esse serviço pode enviar áudio pela internet, inclusive no Android 10 e 11, que não expõem a fábrica do reconhecedor local dedicado. O app indica a rota usada. A inferência do Llama permanece local e a leitura seleciona apenas vozes que o provedor declara instaladas e sem necessidade de rede. [SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer) · [RecognitionSupport](https://developer.android.com/reference/android/speech/RecognitionSupport) · [Vozes do Android](https://developer.android.com/reference/android/speech/tts/Voice)
+- O serviço padrão do Android exige autorização e um novo toque no microfone. Se o serviço local falhar apesar de ver o idioma instalado, **Início** e **Chat** oferecem **Permitir alternativa do Android**. O toque seguinte usa a alternativa disponível. Use **Voltar ao reconhecimento local** para repetir o teste local. A alternativa pode enviar o novo áudio pela internet e não reaproveita a sessão que falhou. O código do erro do Android aparece quando o provedor o informa. [SpeechRecognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer)
 - A sessão requer um toque e permissão de microfone. O reconhecedor é encerrado em resultado, erro, cancelamento ou após 30 segundos. Ao sair da tela visível do aplicativo, o ciclo de vida da Activity cancela a sessão com voz. O JARVIS não armazena o áudio. As preferências de voz e a autorização do serviço padrão vivem na sessão atual do app.
 - O ChatViewModel aguarda o encerramento do reconhecedor antes da inferência e mantém o botão na função de parar até que o sintetizador também tenha sido encerrado. O microfone só abre com um novo toque. O núcleo usa eventos do reconhecedor, da inferência e do sintetizador para indicar escuta, processamento e fala. As ondas animadas representam a fase, sem medição do volume do áudio.
 
@@ -18,8 +18,9 @@ A ativação por botão entra no orquestrador da sessão através de `startVoice
 
 ## Validar em aparelho
 
-- Negue a permissão e confirme que a captura não começa. Autorize-a e repita com o Llama 1B importado.
+- Negue a permissão e confirme que a captura não começa. Autorize-a e teste um comando local com a Llama ausente.
 - Em Android 13+ com o pacote pt-BR instalado, habilite modo avião, fale uma pergunta e valide a transcrição, o envio e a leitura com uma voz local. A presença de resultados parciais depende do provedor.
 - Em aparelho que não oferece a rota local, confira que a gravação permanece desativada até autorizar o serviço do sistema. Confira a indicação de possível processamento pela internet.
+- Se o serviço local informar falha ou desconexão com pt-BR instalado, verifique o código do Android na interface. Toque em **Permitir alternativa do Android** e confirme que o microfone só volta a captar com outro toque. Confira a indicação da rota alternativa. Use **Voltar ao reconhecimento local** para repetir o teste.
 - Cancele em escuta, processamento e fala. Durante a resposta, verifique que o indicador do microfone fica desligado. Saia do app durante a escuta e confirme que ela termina. Volte e inicie um novo turno explicitamente.
 - Altere velocidade, tonalidade e voz e inicie uma nova conversa. Teste também sem voz pt-BR instalada e verifique que a resposta ainda aparece em texto.

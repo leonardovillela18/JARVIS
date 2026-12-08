@@ -1,5 +1,12 @@
 # Progresso
 
+## Recuperação de falha no reconhecimento de voz
+
+- O serviço local continua sendo a primeira escolha. Após uma falha recuperável, **Início** e **Chat** oferecem o serviço padrão do Android quando disponível. A opção exige consentimento e um novo toque no microfone. Uma falha de permissão, áudio ou ausência de fala não dispara essa alternativa.
+- A tela distingue desconexão de erro de rede e mostra o código do Android quando informado. São evitadas consultas de capacidade simultâneas e o resultado da ferramenta anterior é limpo ao iniciar a próxima tentativa.
+- A suíte do Wrapper registrou 57 testes aprovados. Dois testes novos cobrem seleção da alternativa e classificação das falhas. O comportamento do provedor de reconhecimento no celular precisa de validação física.
+- Os builds debug e release passaram. O APK de teste `dist/jarvis-0.1.1004-local.3.apk` foi assinado com o certificado permanente e passou na verificação de alinhamento. O ADB não encontrou aparelho conectado.
+
 ## Respostas faladas e abertura direta de aplicativos
 
 - O JARVIS lê por padrão as respostas de voz, de comandos digitados e dos testes manuais, inclusive o resultado das ações. Há controle para a leitura de texto e testes em **Configurações → Voz do JARVIS** durante a sessão. Se o reconhecimento falhar ao se conectar, o sintetizador pode orientar a usar o teclado.

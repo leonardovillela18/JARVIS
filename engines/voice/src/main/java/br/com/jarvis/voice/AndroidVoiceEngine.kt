@@ -68,7 +68,7 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
                     else result.complete(text)
                 }
                 override fun onError(error: Int) {
-                    result.completeExceptionally(VoiceException(error.reason()))
+                    result.completeExceptionally(VoiceException(error.reason(), androidCode = error))
                 }
                 override fun onBeginningOfSpeech() = Unit
                 override fun onEndOfSpeech() {
@@ -88,11 +88,8 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
             throw VoiceException(VoiceFailure.Service, error)
         } finally {
             result.cancel()
-            try {
-                recognizer.cancel()
-            } finally {
-                recognizer.destroy()
-            }
+            runCatching { recognizer.cancel() }
+            runCatching { recognizer.destroy() }
         }
     }
 
@@ -132,7 +129,7 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
             OfflineRecognition.ServiceAvailable
         } finally {
             result.cancel()
-            recognizer.destroy()
+            runCatching { recognizer.destroy() }
         }
     }
 
@@ -151,7 +148,8 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> VoiceFailure.Permission
         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> VoiceFailure.NoSpeech
         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> VoiceFailure.Language
-        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> VoiceFailure.Network
+        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> VoiceFailure.Network
+        SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> VoiceFailure.Disconnected
         SpeechRecognizer.ERROR_AUDIO -> VoiceFailure.Audio
         else -> VoiceFailure.Service
     }

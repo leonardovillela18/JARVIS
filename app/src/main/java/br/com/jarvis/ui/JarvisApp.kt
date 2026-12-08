@@ -136,6 +136,7 @@ internal fun JarvisApp(
                         when (current) {
                             Destination.Home -> HomeScreen(
                                 homeState, animate, onAcknowledge, onRetry, chatState, onStartVoice, chat::stopVoice,
+                                chat::allowSystemRecognition,
                             )
                             Destination.Chat -> LocalChatScreen(chatState, chat, onStartVoice)
                             Destination.Skills -> {

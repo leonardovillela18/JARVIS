@@ -69,6 +69,7 @@ internal fun HomeScreen(
     chat: ChatState,
     onStartVoice: () -> Unit,
     onStopVoice: () -> Unit,
+    onAllowSystem: (Boolean) -> Unit,
 ) {
     val activeVoice = chat.voice.phase != VoicePhase.Idle
     val state = if (chat.toolExecuting) CoreState.Executing else when (chat.voice.phase) {
@@ -104,7 +105,7 @@ internal fun HomeScreen(
             }
             Text(action, color = Cyan, style = MaterialTheme.typography.labelLarge)
             if (!chat.hasModel) Text(stringResource(R.string.voice_model_needed), color = Steel)
-            VoiceStatus(chat.voice, showResponse = true)
+            VoiceStatus(chat.voice, showResponse = true, onAllowSystem = onAllowSystem)
             chat.toolResult?.let { result ->
                 Text(stringResource(R.string.tool_receipt, result.message), color = Cyan)
                 if (result.cached) Text(stringResource(R.string.internet_cached), color = Steel)

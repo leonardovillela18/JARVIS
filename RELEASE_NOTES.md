@@ -2,6 +2,7 @@
 
 - O JARVIS lê em voz alta as respostas a comandos digitados e aos testes de Habilidades.
 - Quando o reconhecimento de voz falha ao se conectar, o JARVIS pode orientar a digitar o comando no Chat.
+- Se o reconhecedor local falhar, a tela oferece o serviço alternativo do Android com autorização e novo toque no microfone. O código do erro ajuda a identificar falhas do provedor.
 - Abrir aplicativos instalados, câmera, discador vazio e configurações usa mensagens curtas e abre a tela diretamente.
 
 - Comandos locais por voz e texto sem precisar instalar a Llama.

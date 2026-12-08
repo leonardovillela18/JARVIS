@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 enum class VoicePhase { Idle, Preparing, Listening, Transcribing, Responding, Speaking }
 
@@ -48,6 +50,8 @@ data class VoiceState(
     val allowSystem: Boolean = false,
     val transcript: String = "",
     val failure: VoiceFailure? = null,
+    val recognitionErrorCode: Int? = null,
+    val localServiceFailed: Boolean = false,
     val speechFailure: SpeechFailure? = null,
     val speakTextReplies: Boolean = true,
     val response: String = "",
@@ -93,6 +97,7 @@ class ChatViewModel(
     private val mutableState = MutableStateFlow(ChatState())
     val state = mutableState.asStateFlow()
     private var generation: Job? = null
+    private val supportLock = Mutex()
     private var confirmation: CompletableDeferred<Boolean>? = null
 
     init {
@@ -173,7 +178,8 @@ class ChatViewModel(
         val previous = state.value
         if (previous.busy || previous.draft.isBlank()) return
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            updateVoice { it.copy(transcript = "", response = "", route = null, failure = null, speechFailure = null) }
+            updateVoice { it.copy(transcript = "", response = "", route = null, failure = null,
+                recognitionErrorCode = null, speechFailure = null) }
             val response = runTurn(previous.draft.trim(), clearDraft = true)
             if (previous.voice.speakTextReplies) speakResponse(response)
         }
@@ -184,11 +190,13 @@ class ChatViewModel(
         if (previous.busy) return
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             updateVoice { it.copy(phase = VoicePhase.Preparing, transcript = "", response = "",
-                failure = null, speechFailure = null, route = null) }
-            mutableState.update { it.copy(error = null) }
+                failure = null, recognitionErrorCode = null, speechFailure = null, route = null) }
+            mutableState.update { it.copy(error = null, toolResult = null) }
             try {
-                val support = refreshSupport()
-                val route = support.route(previous.voice.allowSystem)
+                val voice = previous.voice
+                val refreshRequired = voice.support != null && voice.support.route(voice.allowSystem, voice.localServiceFailed) == null
+                val support = refreshSupport(force = refreshRequired)
+                val route = support.route(voice.allowSystem, voice.localServiceFailed)
                     ?: throw VoiceException(if (support.systemAvailable) VoiceFailure.LocalUnavailable else VoiceFailure.Unavailable)
                 updateVoice { it.copy(route = route) }
                 val text = voiceEngine.recognize(
@@ -205,12 +213,17 @@ class ChatViewModel(
                     onSpeechEnded = { updateVoice { it.copy(phase = VoicePhase.Transcribing) } },
                 ).take(4096)
                 ensureActive()
-                updateVoice { it.copy(phase = VoicePhase.Responding, transcript = text) }
+                updateVoice { it.copy(phase = VoicePhase.Responding, transcript = text,
+                    localServiceFailed = it.localServiceFailed && route != RecognitionRoute.OnDevice) }
                 val response = runTurn(text, clearDraft = false)
                 speakResponse(response, after = VoicePhase.Responding)
             } catch (failure: VoiceException) {
-                updateVoice { it.copy(failure = failure.reason) }
-                if (failure.reason == VoiceFailure.Network || failure.reason == VoiceFailure.Service) {
+                updateVoice {
+                    val failedLocally = it.route == RecognitionRoute.OnDevice && failure.reason.allowsAlternative
+                    it.copy(failure = failure.reason, recognitionErrorCode = failure.androidCode,
+                        localServiceFailed = it.localServiceFailed || failedLocally)
+                }
+                if (failure.reason in setOf(VoiceFailure.Network, VoiceFailure.Disconnected, VoiceFailure.Service)) {
                     speakResponse(recognitionUnavailableMessage(), after = VoicePhase.Responding)
                 }
             } finally {
@@ -230,10 +243,14 @@ class ChatViewModel(
         if (state.value.voice.phase != VoicePhase.Idle) cancel()
     }
 
-    fun microphoneDenied() = updateVoice { it.copy(failure = VoiceFailure.Permission, speechFailure = null) }
+    fun microphoneDenied() = updateVoice {
+        it.copy(failure = VoiceFailure.Permission, recognitionErrorCode = null, speechFailure = null)
+    }
 
     fun allowSystemRecognition(value: Boolean) {
-        if (!state.value.busy) updateVoice { it.copy(allowSystem = value, failure = null, route = null) }
+        if (!state.value.busy) updateVoice {
+            it.copy(allowSystem = value, failure = null, recognitionErrorCode = null, route = null)
+        }
     }
 
     fun speechOptions(value: SpeechOptions) {
@@ -261,10 +278,11 @@ class ChatViewModel(
         }
     }
 
-    private suspend fun refreshSupport(): VoiceSupport {
+    private suspend fun refreshSupport(force: Boolean = false): VoiceSupport = supportLock.withLock {
+        if (!force) state.value.voice.support?.let { return@withLock it }
         val support = voiceEngine.support()
         updateVoice { it.copy(support = support) }
-        return support
+        support
     }
 
     private fun updateVoice(transform: (VoiceState) -> VoiceState) =

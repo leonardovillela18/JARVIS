@@ -26,11 +26,16 @@ import br.com.jarvis.voice.RecognitionRoute
 import br.com.jarvis.voice.VoiceFailure
 
 @Composable
-internal fun VoiceStatus(state: VoiceState, showResponse: Boolean) {
+internal fun VoiceStatus(state: VoiceState, showResponse: Boolean, onAllowSystem: (Boolean) -> Unit) {
     val routeLabel = when (state.route) {
         RecognitionRoute.OnDevice -> R.string.voice_route_local
         RecognitionRoute.System -> R.string.voice_route_system
-        null -> state.support?.offline?.label
+        null -> when {
+            state.support?.route(state.allowSystem, state.localServiceFailed) == RecognitionRoute.System ->
+                R.string.voice_system_next
+            state.localServiceFailed -> R.string.voice_local_recent_failure
+            else -> state.support?.offline?.label
+        }
     }
     routeLabel?.let { Text(stringResource(it), color = Steel, style = MaterialTheme.typography.bodySmall) }
     val partial = state.phase == VoicePhase.Listening || state.phase == VoicePhase.Transcribing
@@ -45,6 +50,18 @@ internal fun VoiceStatus(state: VoiceState, showResponse: Boolean) {
     }
     if (showResponse && state.response.isNotBlank()) Text(state.response, Modifier.fillMaxWidth())
     state.failure?.let { Text(stringResource(it.label), color = MaterialTheme.colorScheme.error) }
+    state.recognitionErrorCode?.let {
+        Text(stringResource(R.string.voice_android_error_code, it), color = Steel,
+            style = MaterialTheme.typography.bodySmall)
+    }
+    if (state.phase == VoicePhase.Idle && state.localServiceFailed && state.support?.systemAvailable == true) {
+        if (!state.allowSystem) {
+            Text(stringResource(R.string.voice_system_audio_notice), color = Steel)
+            TextButton(onClick = { onAllowSystem(true) }) { Text(stringResource(R.string.voice_allow_system)) }
+        } else {
+            TextButton(onClick = { onAllowSystem(false) }) { Text(stringResource(R.string.voice_retry_local)) }
+        }
+    }
     SpeechStatus(state)
 }
 
@@ -126,6 +143,7 @@ private val VoiceFailure.label: Int
         VoiceFailure.Language -> R.string.voice_language
         VoiceFailure.NoSpeech -> R.string.voice_no_speech
         VoiceFailure.Network -> R.string.voice_network_error
+        VoiceFailure.Disconnected -> R.string.voice_disconnected
         VoiceFailure.Audio -> R.string.voice_audio_error
         VoiceFailure.Timeout -> R.string.voice_timeout
         VoiceFailure.Service -> R.string.voice_service_error
