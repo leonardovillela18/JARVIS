@@ -1,0 +1,104 @@
+name: JARVIS Android
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jarvis-android-main
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Configurar Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools'
+      - name: Testar e compilar pelo Wrapper
+        run: bash ./gradlew --no-daemon testDebugUnitTest :app:assembleDebug
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && vars.JARVIS_ENABLE_RELEASES == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      DISTRIBUTION_REPO: ${{ vars.JARVIS_DISTRIBUTION_REPO }}
+      VERSION_BASE: ${{ vars.JARVIS_VERSION_BASE || '1000' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Configurar Android SDK
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools'
+      - name: Definir versão e compilar release
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION_BASE" =~ ^[1-9][0-9]{0,9}$ ]]
+          code=$((VERSION_BASE + GITHUB_RUN_NUMBER))
+          (( code <= 2100000000 ))
+          version="0.1.$code"
+          if [[ -n "$DISTRIBUTION_REPO" ]]; then
+            [[ "$DISTRIBUTION_REPO" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$ ]]
+            [[ "${DISTRIBUTION_REPO,,}" != "${GITHUB_REPOSITORY,,}" ]]
+          fi
+          printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$code" "$version" >> "$GITHUB_ENV"
+          bash ./gradlew --no-daemon :app:assembleRelease "-PjarvisVersionCode=$code" \
+            "-PjarvisVersionName=$version" "-PjarvisUpdateRepository=$DISTRIBUTION_REPO"
+      - name: Assinar e verificar
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.JARVIS_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.JARVIS_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.JARVIS_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.JARVIS_KEY_ALIAS }}
+          CERT_SHA256: ${{ vars.JARVIS_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?}" "${STORE_PASSWORD:?}" "${KEY_PASSWORD:?}" "${KEY_ALIAS:?}"
+          [[ "$CERT_SHA256" =~ ^[a-fA-F0-9]{64}$ ]]
+          umask 077
+          key="$(mktemp)"
+          aligned="$(mktemp)"
+          trap 'rm -f "$key" "$aligned"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key"
+          unset KEYSTORE_BASE64
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p dist
+          "$tools/zipalign" -f -P 16 4 app/build/outputs/apk/release/app-release-unsigned.apk "$aligned"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out dist/jarvis.apk "$aligned"
+          signer="$("$tools/apksigner" verify --print-certs dist/jarvis.apk | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p')"
+          [[ "$signer" == "${CERT_SHA256,,}" ]]
+          "$tools/zipalign" -c -P 16 4 dist/jarvis.apk
+          "$tools/aapt" dump badging dist/jarvis.apk | sed -n '1p' > dist/package.txt
+          grep -F "name='br.com.jarvis' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" dist/package.txt
+          (cd dist && sha256sum jarvis.apk > jarvis.apk.sha256)
+          python3 .github/scripts/release_metadata.py
+      - name: Publicar releases verificadas
+        shell: bash
+        env:
+          SOURCE_TOKEN: ${{ github.token }}
+          DISTRIBUTION_TOKEN: ${{ secrets.JARVIS_DISTRIBUTION_TOKEN }}
+        run: bash .github/scripts/publish-release.sh

@@ -1,0 +1,26 @@
+package br.com.jarvis.voice
+
+enum class OfflineRecognition { Installed, ServiceAvailable, MissingLanguage, Unavailable }
+enum class RecognitionRoute { OnDevice, System }
+enum class VoiceFailure { Permission, Unavailable, LocalUnavailable, Language, NoSpeech, Network, Audio, Timeout, Service }
+
+class VoiceException(val reason: VoiceFailure, cause: Throwable? = null) : Exception(reason.name, cause)
+
+data class VoiceSupport(val offline: OfflineRecognition, val systemAvailable: Boolean) {
+    fun route(allowSystem: Boolean): RecognitionRoute? = when {
+        offline == OfflineRecognition.Installed || offline == OfflineRecognition.ServiceAvailable -> RecognitionRoute.OnDevice
+        allowSystem && systemAvailable -> RecognitionRoute.System
+        else -> null
+    }
+}
+
+/** One explicitly started utterance. Cancellation releases capture before returning. */
+interface VoiceEngine {
+    suspend fun support(): VoiceSupport
+    suspend fun recognize(
+        route: RecognitionRoute,
+        onListening: () -> Unit,
+        onPartial: (String) -> Unit,
+        onSpeechEnded: () -> Unit,
+    ): String
+}

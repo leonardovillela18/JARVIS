@@ -1,0 +1,325 @@
+package br.com.jarvis
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import br.com.jarvis.ai.AIError
+import br.com.jarvis.ai.AIException
+import br.com.jarvis.ai.ChatRequest
+import br.com.jarvis.ai.ChatTurn
+import br.com.jarvis.ai.GenerationMetrics
+import br.com.jarvis.ai.LlamaModel
+import br.com.jarvis.ai.ModelManager
+import br.com.jarvis.memory.MemoryEngine
+import br.com.jarvis.memory.MemoryKind
+import br.com.jarvis.speech.SpeechEngine
+import br.com.jarvis.speech.SpeechException
+import br.com.jarvis.speech.SpeechFailure
+import br.com.jarvis.speech.SpeechOptions
+import br.com.jarvis.speech.SpeechVoice
+import br.com.jarvis.voice.RecognitionRoute
+import br.com.jarvis.voice.VoiceEngine
+import br.com.jarvis.voice.VoiceException
+import br.com.jarvis.voice.VoiceFailure
+import br.com.jarvis.voice.VoiceSupport
+import br.com.jarvis.tool.AgentOrchestrator
+import br.com.jarvis.tool.ToolApproval
+import br.com.jarvis.tool.ToolResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class VoicePhase { Idle, Preparing, Listening, Transcribing, Responding, Speaking }
+
+data class VoiceState(
+    val phase: VoicePhase = VoicePhase.Idle,
+    val support: VoiceSupport? = null,
+    val route: RecognitionRoute? = null,
+    val allowSystem: Boolean = false,
+    val transcript: String = "",
+    val failure: VoiceFailure? = null,
+    val speechFailure: SpeechFailure? = null,
+    val response: String = "",
+    val options: SpeechOptions = SpeechOptions(),
+    val voices: List<SpeechVoice> = emptyList(),
+    val loadingVoices: Boolean = false,
+)
+
+data class ChatState(
+    val model: LlamaModel = LlamaModel.OneB,
+    val installed: Set<LlamaModel> = emptySet(),
+    val turns: List<ChatTurn> = emptyList(),
+    val draft: String = "",
+    val pending: String? = null,
+    val partial: String = "",
+    val temperature: Float = 0.6f,
+    val maxTokens: Int = 128,
+    val metrics: GenerationMetrics? = null,
+    val managing: Boolean = false,
+    val error: AIError? = null,
+    val voice: VoiceState = VoiceState(),
+    val approval: ToolApproval? = null,
+    val toolExecuting: Boolean = false,
+    val toolResult: ToolResult? = null,
+    val memoryNotice: MemoryNotice? = null,
+    val unsaved: ChatTurn? = null,
+) {
+    val busy: Boolean get() = managing || pending != null || voice.phase != VoicePhase.Idle
+    val hasModel: Boolean get() = model in installed
+}
+
+enum class MemoryNotice { Credential, Storage }
+
+class ChatViewModel(
+    private val agent: AgentOrchestrator,
+    private val models: ModelManager,
+    private val voiceEngine: VoiceEngine,
+    private val speechEngine: SpeechEngine,
+    private val memory: MemoryEngine,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow(ChatState())
+    val state = mutableState.asStateFlow()
+    private var generation: Job? = null
+    private var confirmation: CompletableDeferred<Boolean>? = null
+
+    init {
+        manage { }
+        viewModelScope.launch { refreshSupport() }
+        viewModelScope.launch {
+            memory.observe(MemoryKind.Conversation, 30)
+                .catch { mutableState.update { it.copy(memoryNotice = MemoryNotice.Storage) } }
+                .collect { saved ->
+                    mutableState.update {
+                        it.copy(turns = saved.asReversed().map { item -> ChatTurn(item.title, item.text, item.recall) })
+                    }
+                }
+        }
+    }
+
+    fun select(model: LlamaModel) {
+        if (state.value.busy) return
+        mutableState.update { it.copy(model = model, error = null) }
+    }
+
+    fun edit(text: String) = mutableState.update { it.copy(draft = text.take(4096)) }
+
+    fun temperature(value: Float) = mutableState.update { it.copy(temperature = value) }
+
+    fun maxTokens(value: Int) = mutableState.update { it.copy(maxTokens = value) }
+
+    fun clear() {
+        manage {
+            memory.clearConversation()
+            mutableState.update {
+                it.copy(turns = emptyList(), metrics = null, error = null, toolResult = null, unsaved = null,
+                    voice = it.voice.copy(response = "", transcript = ""))
+            }
+        }
+    }
+
+    fun importModel(model: LlamaModel, program: Uri, tokenizer: Uri) =
+        manage { models.import(model, program, tokenizer) }
+
+    fun removeModel(model: LlamaModel) = manage { models.remove(model) }
+
+    fun cancel() {
+        generation?.cancel()
+    }
+
+    fun confirmTool(approval: ToolApproval, accepted: Boolean) {
+        if (state.value.approval === approval) confirmation?.complete(accepted)
+    }
+
+    fun declinePendingTool() {
+        confirmation?.complete(false)
+    }
+
+    private suspend fun awaitApproval(approval: ToolApproval): Boolean {
+        val decision = CompletableDeferred<Boolean>()
+        confirmation = decision
+        mutableState.update { it.copy(approval = approval) }
+        return try {
+            decision.await()
+        } finally {
+            confirmation = null
+            mutableState.update { it.copy(approval = null) }
+        }
+    }
+
+    fun send() {
+        val previous = state.value
+        if (previous.busy || !previous.hasModel || previous.draft.isBlank()) return
+        generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            runTurn(previous.draft.trim(), clearDraft = true)
+        }
+    }
+
+    fun startVoice() {
+        val previous = state.value
+        if (previous.busy || !previous.hasModel) return
+        generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            updateVoice { it.copy(phase = VoicePhase.Preparing, transcript = "", response = "",
+                failure = null, speechFailure = null, route = null) }
+            mutableState.update { it.copy(error = null) }
+            try {
+                val support = refreshSupport()
+                val route = support.route(previous.voice.allowSystem)
+                    ?: throw VoiceException(if (support.systemAvailable) VoiceFailure.LocalUnavailable else VoiceFailure.Unavailable)
+                updateVoice { it.copy(route = route) }
+                val text = voiceEngine.recognize(
+                    route,
+                    onListening = { updateVoice { it.copy(phase = VoicePhase.Listening) } },
+                    onPartial = { partial ->
+                        updateVoice {
+                            it.copy(
+                                phase = if (it.phase == VoicePhase.Transcribing) it.phase else VoicePhase.Listening,
+                                transcript = partial.take(4096),
+                            )
+                        }
+                    },
+                    onSpeechEnded = { updateVoice { it.copy(phase = VoicePhase.Transcribing) } },
+                ).take(4096)
+                ensureActive()
+                updateVoice { it.copy(phase = VoicePhase.Responding, transcript = text) }
+                val response = runTurn(text, clearDraft = false)
+                if (!response.isNullOrBlank()) {
+                    updateVoice { it.copy(response = response) }
+                    speechEngine.speak(response, previous.voice.options) {
+                        updateVoice { it.copy(phase = VoicePhase.Speaking) }
+                    }
+                }
+            } catch (failure: VoiceException) {
+                updateVoice { it.copy(failure = failure.reason) }
+            } catch (failure: SpeechException) {
+                updateVoice { it.copy(speechFailure = failure.reason) }
+            } finally {
+                updateVoice {
+                    val finalTranscript = if (it.phase == VoicePhase.Responding || it.phase == VoicePhase.Speaking) {
+                        it.transcript
+                    } else {
+                        ""
+                    }
+                    it.copy(phase = VoicePhase.Idle, transcript = finalTranscript)
+                }
+            }
+        }
+    }
+
+    fun stopVoice() {
+        if (state.value.voice.phase != VoicePhase.Idle) cancel()
+    }
+
+    fun microphoneDenied() = updateVoice { it.copy(failure = VoiceFailure.Permission, speechFailure = null) }
+
+    fun allowSystemRecognition(value: Boolean) {
+        if (!state.value.busy) updateVoice { it.copy(allowSystem = value, failure = null, route = null) }
+    }
+
+    fun speechOptions(value: SpeechOptions) {
+        if (!state.value.busy) updateVoice { it.copy(options = value, speechFailure = null) }
+    }
+
+    fun loadVoices() {
+        if (state.value.voice.loadingVoices || state.value.busy) return
+        updateVoice { it.copy(loadingVoices = true, speechFailure = null) }
+        viewModelScope.launch {
+            try {
+                val voices = speechEngine.voices()
+                updateVoice {
+                    it.copy(voices = voices, speechFailure = if (voices.isEmpty()) SpeechFailure.MissingVoice else null)
+                }
+            } catch (failure: SpeechException) {
+                updateVoice { it.copy(speechFailure = failure.reason) }
+            } finally {
+                updateVoice { it.copy(loadingVoices = false) }
+            }
+        }
+    }
+
+    private suspend fun refreshSupport(): VoiceSupport {
+        val support = voiceEngine.support()
+        updateVoice { it.copy(support = support) }
+        return support
+    }
+
+    private fun updateVoice(transform: (VoiceState) -> VoiceState) =
+        mutableState.update { it.copy(voice = transform(it.voice)) }
+
+    private suspend fun runTurn(message: String, clearDraft: Boolean): String? {
+        val previous = state.value
+        mutableState.update {
+            it.copy(pending = message, draft = if (clearDraft) "" else it.draft, partial = "", metrics = null,
+                error = null, toolResult = null, memoryNotice = null, unsaved = null)
+        }
+        var response: String? = null
+        try {
+            val history = try {
+                memory.observe(MemoryKind.Conversation, 8).first().asReversed().map {
+                    ChatTurn(it.title, it.text, it.recall)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val answer = agent.respond(
+                ChatRequest(previous.model.id, message, history, previous.temperature, previous.maxTokens),
+                confirm = ::awaitApproval,
+                onExecuting = { mutableState.update { it.copy(toolExecuting = true) } },
+                onResult = { result -> mutableState.update { it.copy(toolExecuting = false, toolResult = result, partial = "") } },
+                onText = { delta -> mutableState.update { it.copy(partial = it.partial + delta) } },
+            )
+            response = answer.text
+            val notice = try {
+                if (memory.recordTurn(message, answer.text, answer.carryContext)) null else MemoryNotice.Credential
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                MemoryNotice.Storage
+            }
+            mutableState.update {
+                it.copy(metrics = answer.metrics, memoryNotice = notice,
+                    unsaved = if (notice != null) ChatTurn(message, answer.text, false) else null)
+            }
+        } catch (error: AIException) {
+            mutableState.update { it.copy(error = error.reason) }
+        } finally {
+            mutableState.update {
+                it.copy(
+                    pending = null,
+                    toolExecuting = false,
+                    partial = "",
+                    draft = if (response == null && it.toolResult == null && clearDraft && it.draft.isEmpty()) message else it.draft,
+                )
+            }
+        }
+        return response
+    }
+
+    private fun manage(operation: suspend () -> Unit) {
+        if (state.value.busy) return
+        mutableState.update { it.copy(managing = true, error = null) }
+        viewModelScope.launch {
+            try {
+                operation()
+            } catch (error: AIException) {
+                mutableState.update { it.copy(error = error.reason) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                mutableState.update { it.copy(memoryNotice = MemoryNotice.Storage) }
+            } finally {
+                val installed = models.installed()
+                mutableState.update { it.copy(managing = false, installed = installed) }
+            }
+        }
+    }
+}

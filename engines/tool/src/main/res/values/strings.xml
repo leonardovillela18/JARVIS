@@ -1,0 +1,4 @@
+<resources>
+    <string name="jarvis_reminder_channel">Lembretes do JARVIS</string>
+    <string name="jarvis_reminder_title">Lembrete do JARVIS</string>
+</resources>

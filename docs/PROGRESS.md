@@ -1,0 +1,84 @@
+# Progresso
+
+## Provisionamento do CI/CD e do ambiente Windows
+
+- GitHub CLI autenticado no Gerenciador de Credenciais. O repositório fonte foi confirmado como privado e o repositório público `leonardovillela18/JARVIS-Releases` foi criado com README inicial. A variável do destino OTA foi cadastrada no repositório privado.
+- A chave permanente foi gerada fora do Git. A senha local fica protegida pelo DPAPI da conta Windows. A keystore e os segredos de assinatura foram cadastrados no repositório privado. O APK candidato local com o endereço OTA passou por assinatura e alinhamento.
+- JDK 17 e Android SDK foram copiados para pastas permanentes em `%LOCALAPPDATA%`. `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` e o PATH de usuário foram configurados. Depois de fechar e reabrir o VS Code, o terminal herda essas variáveis. Foram conferidos Java 17, ADB e Gradle 8.13.
+
+## Preparação do primeiro canal OTA
+
+- Canal público autorizado pelo usuário para `leonardovillela18/JARVIS-Releases`. A versão candidata local `0.1.1001` incorporou esse endereço no manifesto. A inspeção das 140 entradas do APK não encontrou arquivos sensíveis nem os padrões verificados de tokens GitHub e chaves privadas. A publicação também passou a auditar esses padrões antes de gerar os metadados.
+- Git 2.55 e GitHub CLI 2.106.1 verificados. O CLI foi instalado na pasta ignorada `.local-tools`. `gh auth status` informou que a conta não estava autenticada. A visibilidade do remoto ainda depende da autenticação. O ADB não encontrou aparelho.
+- O Wrapper concluiu os builds debug e release com 48 testes aprovados, incluindo o teste HTTPS existente. A tarefa **Publicar atualização JARVIS** e o script de configuração de assinatura foram preparados. Criação do repositório, chave permanente, Secrets, push e primeira release continuam pendentes da sessão autenticada e da escolha da chave. [Guia de publicação](UPDATE_ENGINE.md)
+
+## CI/CD e Update Engine
+
+- Implementados workflow para pushes na `main` e execução manual, assinatura com Secrets, verificação do certificado e versionamento monotônico, metadados e publicação em GitHub Releases. O canal público é opcional e separado do repositório privado. A tarefa do VS Code revisa o índice antes de criar o commit e enviar.
+- Implementada a seção Atualizações com WorkManager, verificação ao abrir, histórico local, download consentido e restrição de Wi-Fi, integridade e confirmação via PackageInstaller. A estrutura atual do banco Room foi preservada.
+- A validação pelo Wrapper concluiu `testDebugUnitTest :app:assembleDebug :app:assembleRelease`. Foram 47 testes aprovados na execução padrão. A integração HTTPS preexistente com IANA e Open-Meteo passou numa execução separada, totalizando 48. Os seis testes novos cobrem metadados, redirecionamentos, tamanho do fluxo, SHA-256, progresso, cancelamento, versão e compatibilidade de certificado. O workflow passou no actionlint e o script foi exercitado com GitHub simulado para publicação privada, espelho público, código antigo e commit superado.
+- O APK debug em `app/build/outputs/apk/debug/app-debug.apk` passou em `apksigner verify` com assinatura v2 e em `zipalign -c -P 16 4`. O build release também passou por alinhamento, assinatura e verificação local com uma chave descartável removida após o teste. O certificado do APK debug local é Android Debug. O ADB retornou lista vazia e a visibilidade de `origin` não pôde ser confirmada sem autenticação. Nenhum push, release, instalação ou desinstalação foi executado. Segredos, chave permanente e teste de duas releases no celular estão pendentes. [Guia de configuração e validação](UPDATE_ENGINE.md)
+
+## Internet Engine e revisão geral
+
+- Implementadas consultas a páginas públicas autorizadas, busca via instância SearXNG configurável, meteorologia via Open-Meteo e leitura de APIs JSON cadastradas por alias. As ferramentas exigem consentimento e retornam fontes e dados estruturados. O cliente tem cotas locais, cache em RAM, prazo e cancelamento.
+- A etapa do agente que recebe dados externos só pode compor a resposta. Um teste de regressão cobre instruções externas que pedem outra ferramenta. O APK bloqueia HTTP em texto puro e a IA verifica se o processo é de 64 bits antes de carregar o ExecuTorch.
+- O Gradle Wrapper concluiu `testDebugUnitTest :app:assembleDebug`. Foram 42 testes aprovados, incluindo uma integração HTTPS na JVM com a IANA e o Open-Meteo. `apksigner` confirmou assinatura v2 e `zipalign` aprovou a verificação com 16 KiB.
+- O ADB retornou lista vazia. A validação física, a busca SearXNG ao vivo e a API cadastrada ao vivo continuam pendentes. Veja a [revisão geral](REVISAO.md), o [guia de consultas externas](INTERNET_ENGINE.md) e o [tutorial de instalação](../README.md).
+
+## Smart Home Engine e Automation Engine
+
+- Implementados `SmartHomeProvider`, o adaptador HTTPS do Home Assistant, cinco ferramentas de casa inteligente e a configuração explícita na tela Dispositivos. A tomada protegida só recebe um comando de ligar após leitura de estado desligado. A interface reporta a leitura do Home Assistant e mantém separada a verificação do boot do computador.
+- O modo de demonstração usa um provedor em memória isolado. O atalho Android do Tapo permite apenas o pacote autorizado, com confirmação. O APK não declara AccessibilityService.
+- O Gradle concluiu `testDebugUnitTest :app:assembleDebug`. Os 34 testes unitários passaram, incluindo nove novos de controle protegido e integração REST com transporte de teste. A assinatura do APK foi verificada.
+- O ADB não encontrou aparelho conectado. A autenticação com uma instância real, a compatibilidade da P110 e o controle por 4G/5G dependem de configuração externa e de teste físico. O [guia de casa inteligente](SMART_HOME.md) registra a investigação das alternativas e o procedimento de BIOS, conexão e teste remoto.
+
+## Memory Engine persistente
+
+- Room v3 registra conversas, curto prazo, longo prazo, preferências, memórias autorizadas e histórico de ferramentas. O conteúdo é criptografado com AES-GCM e chave do Android Keystore. As migrações preservam a preferência de apresentação e movem as memórias anteriores para a categoria Autorizadas.
+- Memórias permite listar, pesquisar nos itens carregados, editar registros manuais, excluir e exportar categorias em JSON após confirmação. O Chat restaura o histórico. O orquestrador seleciona no máximo três trechos relevantes e informa o nome e o status das ferramentas à auditoria local.
+- O Gradle concluiu os testes de Memory, Tool, AI, Voice, Speech e app e gerou o APK debug. Os 25 testes passaram, incluindo seleção textual, detecção de credenciais, AES-GCM com chave de teste e integração de recuperação e auditoria. O esquema Room v3 foi gerado e a assinatura do APK foi verificada.
+- O ADB não encontrou aparelho conectado. A migração em uma instalação anterior, o Android Keystore, a exportação pelo seletor e a persistência após reinicialização ainda precisam ser exercitados em hardware. O [guia de memória](MEMORY_ENGINE.md) inclui o roteiro.
+
+## Tool Engine
+
+- Chat e voz passam pelo `AgentOrchestrator`, com nove ferramentas registradas, JSON estrito, limite de uma chamada por turno, confirmação de operações sensíveis, verificação de permissões, timeout e cancelamento. O resultado real aparece no aplicativo e volta ao Llama para a explicação.
+- O banco Room foi atualizado da versão 1 para a 2 com uma migração que preserva as preferências. Memórias podem ser consultadas ou inseridas após confirmação. Os lembretes usam um alarme inexato e uma notificação local.
+- O Gradle concluiu os testes de Tool, AI, Voice, Speech e app e gerou o APK debug. Os relatórios registraram 20 testes aprovados, incluindo nove do Tool Engine com um modelo substituto. Foram cobertos o fluxo completo, chamadas inválidas, ações desconhecidas, recusa, permissões, cancelamento e timeout.
+- A assinatura do APK e o manifesto empacotado foram verificados. O receiver de lembrete ficou não exportado. O ADB não encontrou aparelho conectado, portanto a aderência do Llama ao protocolo e os efeitos Android ainda precisam de validação física. O [guia de ferramentas](TOOL_ENGINE.md) descreve os comandos e os testes em aparelho.
+
+## Voice Engine e Speech Engine
+
+- Implementados reconhecimento pt-BR por botão e leitura das respostas do Llama via TextToSpeech. A interface mostra transcrições parciais conforme o provedor, reflete a fase no núcleo e permite cancelar o turno.
+- A rota local usa o reconhecedor dedicado e, a partir da API 33, consulta o idioma instalado. O serviço padrão só pode ser usado com autorização explícita em Configurações e a interface indica a possibilidade de uso de rede. Velocidade, tonalidade e escolha de voz local estão disponíveis na sessão.
+- A captura termina antes da geração e da fala. O app cancela sessões de voz quando a Activity deixa de estar visível. O [guia de voz](VOICE_ENGINE.md) detalha a validação física e a extensão futura para a palavra de ativação.
+- O Gradle concluiu `:engines:voice:testDebugUnitTest :engines:speech:testDebugUnitTest :engines:ai:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug`. Os relatórios registram 10 testes aprovados, incluindo cinco novos de seleção do reconhecedor e do limite de texto do sintetizador. A assinatura do APK foi verificada com `apksigner` e o manifesto mantém minSdk 29. O ADB retornou uma lista vazia, portanto captura, fala e transcrição offline ainda precisam de teste em aparelho.
+
+## AI Engine local
+
+- Integrado o ExecuTorch 1.5.1 com XNNPACK ao Chat. O contrato `AIEngine` fornece um fluxo de texto incremental e métricas. O Chat suporta ajuste de geração, cancelamento, contexto por turnos e gestão das instalações 1B e 3B.
+- O gerenciador recebe programas PTE e tokenizers pelo seletor Android. O download é aberto no navegador e as credenciais ficam com o provedor. Os pesos ficam fora do APK.
+- O Gradle executou `:engines:ai:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug` com sucesso. Foram quatro testes do AI Engine e um teste do app, todos aprovados. O APK tem bibliotecas ExecuTorch para ARM64 e x86-64. A inspeção do pacote não encontrou PTE nem `tokenizer.model`.
+- O ADB iniciou e retornou uma lista vazia de aparelhos. A geração real com os dois modelos, o desempenho e o comportamento sob falta de RAM ainda não foram verificados em hardware. O [guia do AI Engine](AI_ENGINE.md) registra a decisão técnica e o roteiro de validação física.
+
+## Interface futurista
+
+- Implementadas sete telas Compose com tema escuro em preto, azul-marinho e ciano. A navegação usa abas e o menu Mais em janelas compactas, e uma barra lateral em janelas amplas.
+- O núcleo diferencia Aguardando, Ouvindo, Processando, Falando, Executando ação e Erro por rótulo, cor e movimento. A simulação do Início exibe ondas durante a escuta e a fala. O Diagnóstico permite selecionar todos os estados e também exibe o resultado da leitura das preferências locais.
+- O histórico de exemplo e as prévias de voz estão identificados na interface. A simulação não usa o microfone. A tela de Dispositivos exibe o estado vazio. Memórias consulta o aceite da apresentação no Room, e o controle de animações vale para a sessão da interface.
+
+A validação executou `:app:testDebugUnitTest` e `:app:assembleDebug` pelo Gradle Wrapper em modo offline. O teste unitário existente passou e o APK debug foi gerado e teve sua assinatura v2 verificada com `apksigner`. Neste ambiente, o daemon Kotlin não conseguiu escrever no perfil do Windows. A opção `'-Pkotlin.compiler.execution.strategy=in-process'` no PowerShell permitiu concluir o build sem mudar a configuração do projeto. A interface ainda não foi verificada em aparelho ou emulador.
+
+## 7 de dezembro de 2026
+
+O repositório estava vazio. Git, VS Code e PowerShell estavam disponíveis. JDK, Gradle e Android SDK não apareceram no PATH, nas variáveis de ambiente nem nas pastas padrão consultadas. Para validar o projeto, extraímos o Microsoft OpenJDK 17.0.21.1 e as ferramentas Android para pastas em `%TEMP%`. O SDK Manager instalou `platforms;android-36`, `build-tools;35.0.0` e `platform-tools`. O Wrapper baixou e verificou a distribuição Gradle 8.13.
+
+A primeira versão inclui a tela em português brasileiro, MVVM com StateFlow e o módulo Memory com Room. A apresentação registra a confirmação local. O esquema Room v1 foi gerado pelo build e está em `engines/memory/schemas`.
+
+| Verificação | Resultado |
+| --- | --- |
+| `gradlew.bat :app:testDebugUnitTest` | 1 teste executado e aprovado, com 0 falhas e 0 ignorados. Valida as transições do ViewModel com um repositório em memória. |
+| `gradlew.bat :app:assembleDebug` | APK debug gerado em `app/build/outputs/apk/debug/app-debug.apk`. |
+| `aapt dump badging` | Confirmou `br.com.jarvis`, versão 0.1.0, API mínima 29, API alvo 36 e a Activity inicial. |
+
+Os dois alvos Gradle foram executados juntos. O build emitiu avisos sobre a versão do XML de metadados do SDK e o empacotamento de `libandroidx.graphics.path.so` com seus símbolos. O build terminou com sucesso. A renderização e a persistência Room em execução ainda precisam de teste em um emulador ou aparelho. Para configurar um ambiente durável, use os passos do [README](../README.md).

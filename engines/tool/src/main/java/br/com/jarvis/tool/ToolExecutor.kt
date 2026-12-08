@@ -1,0 +1,55 @@
+package br.com.jarvis.tool
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
+
+class PermissionManager(private val granted: (ToolPermission) -> Boolean) {
+    fun permits(tool: ToolDefinition) = tool.permissions.all(granted)
+}
+
+class ToolExecutor(
+    private val registry: ToolRegistry,
+    private val permissions: PermissionManager,
+    private val isForeground: () -> Boolean,
+    private val executionMillis: Long = 5_000,
+    private val approvalMillis: Long = 60_000,
+) {
+    suspend fun execute(call: ToolCall, confirm: suspend (ToolApproval) -> Boolean, onExecuting: () -> Unit = {}): ToolResult {
+        val tool = registry.lookup(call.name)
+            ?: return ToolResult(ToolStatus.UnknownTool, "Ferramenta indisponível.")
+        val validated = call.copy(parameters = call.parameters.toMap())
+        if (validated.parameters.keys != tool.parameters.keys ||
+            validated.parameters.any { (name, value) -> !tool.parameters.getValue(name).accepts(value) }
+        ) return ToolResult(ToolStatus.InvalidCall, "Os argumentos não correspondem ao esquema da ferramenta.")
+
+        if (!isForeground()) return unavailable()
+        if (tool.needsConfirmation) {
+            when (withTimeoutOrNull(approvalMillis) { confirm(ToolApproval(validated, tool.permissions)) }) {
+                null -> return ToolResult(ToolStatus.Timeout, "O prazo para confirmar a ação terminou.")
+                false -> return ToolResult(ToolStatus.Declined, "A ação não foi autorizada.")
+                true -> Unit
+            }
+        }
+        if (!isForeground()) return unavailable()
+        if (!permissions.permits(tool)) {
+            return ToolResult(ToolStatus.PermissionDenied, "O Android não concedeu a permissão necessária.")
+        }
+        return try {
+            withTimeoutOrNull(tool.timeoutMillis ?: executionMillis) {
+                currentCoroutineContext().ensureActive()
+                onExecuting()
+                tool.execute(validated)
+            } ?: ToolResult(ToolStatus.Timeout, "A execução excedeu o prazo. O efeito não pôde ser confirmado.")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: SecurityException) {
+            ToolResult(ToolStatus.PermissionDenied, "O Android bloqueou a operação.")
+        } catch (_: Exception) {
+            ToolResult(ToolStatus.Failed, "A operação falhou e o efeito não pôde ser confirmado.")
+        }
+    }
+
+    private fun unavailable() = ToolResult(ToolStatus.Unavailable, "A ação exige que o JARVIS esteja em primeiro plano.")
+}

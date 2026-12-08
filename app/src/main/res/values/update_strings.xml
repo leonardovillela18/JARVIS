@@ -1,0 +1,37 @@
+<resources>
+    <string name="ota_title">Atualizações</string>
+    <string name="ota_installed">Instalada %1$s (%2$d)</string>
+    <string name="ota_latest">Disponível %1$s (%2$d)</string>
+    <string name="ota_unknown">Versão disponível ainda desconhecida</string>
+    <string name="ota_last">Última verificação %1$s</string>
+    <string name="ota_never">Ainda sem verificação</string>
+    <string name="ota_disabled">Canal OTA não configurado neste APK.</string>
+    <string name="ota_auto">Verificação automática</string>
+    <string name="ota_wifi">Download somente por Wi-Fi</string>
+    <string name="ota_check">Verificar atualizações</string>
+    <string name="ota_download">Baixar atualização</string>
+    <string name="ota_install">Instalar atualização</string>
+    <string name="ota_cancel">Cancelar download</string>
+    <string name="ota_history">Histórico de alterações</string>
+    <string name="ota_percent">%1$d%%</string>
+    <string name="ota_idle">Aguardando verificação.</string>
+    <string name="ota_checking">Verificando atualizações…</string>
+    <string name="ota_current">A versão instalada está em dia.</string>
+    <string name="ota_available">Atualização disponível.</string>
+    <string name="ota_downloading">Baixando e validando o APK…</string>
+    <string name="ota_ready">APK verificado. Pronto para instalar.</string>
+    <string name="ota_verifying">Conferindo novamente o APK…</string>
+    <string name="ota_installing">Preparando a solicitação para o instalador…</string>
+    <string name="ota_completed">O Android confirmou a instalação.</string>
+    <string name="ota_installeropened">Confirme a atualização no instalador do Android.</string>
+    <string name="ota_installpermission">Autorize esta fonte no Android e toque novamente em Instalar atualização.</string>
+    <string name="ota_norelease">Nenhuma versão pública encontrada no canal.</string>
+    <string name="ota_unavailable">O GitHub recusou ou limitou a consulta. Tente mais tarde.</string>
+    <string name="ota_offline">Falha de conexão. Verifique a internet e tente novamente.</string>
+    <string name="ota_timeout">O servidor demorou para responder.</string>
+    <string name="ota_wifirequired">Conecte-se ao Wi-Fi para baixar.</string>
+    <string name="ota_integrityerror">Metadados ou APK não passaram pela verificação de integridade e assinatura.</string>
+    <string name="ota_storageerror">Falha de armazenamento. Confira o espaço disponível.</string>
+    <string name="ota_installererror">O Android não abriu a tela de instalação.</string>
+    <string name="ota_canceled">Operação cancelada.</string>
+</resources>
