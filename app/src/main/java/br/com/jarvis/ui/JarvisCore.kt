@@ -42,6 +42,7 @@ internal enum class CoreState(
 @Composable
 internal fun JarvisCore(state: CoreState, animate: Boolean, modifier: Modifier = Modifier) {
     val accent = if (state == CoreState.Error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val background = Abyss
     val animatedTint = if (animate) animateColorAsState(accent, label = "core tint") else null
     val rotation = if (animate && state.durationMillis > 0) {
         val transition = rememberInfiniteTransition(label = "core")
@@ -103,7 +104,7 @@ internal fun JarvisCore(state: CoreState, animate: Boolean, modifier: Modifier =
                 orbitBounds, style = Stroke(5.dp.toPx()))
         }
         drawCircle(
-            brush = Brush.radialGradient(listOf(tint.copy(alpha = .30f), Abyss), center, radius * .47f),
+            brush = Brush.radialGradient(listOf(tint.copy(alpha = .30f), background), center, radius * .47f),
             radius = radius * .47f,
         )
         drawCircle(tint.copy(alpha = .12f), radius * .46f, style = Stroke(12.dp.toPx()))

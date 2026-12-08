@@ -71,6 +71,7 @@ internal fun AssistantSettings(
     selected: Boolean,
     state: WakeState,
     busy: Boolean,
+    settingsUnavailable: Boolean,
     onSelect: () -> Unit,
     onTrain: () -> Unit,
     onStop: () -> Unit,
@@ -90,7 +91,10 @@ internal fun AssistantSettings(
                 }
             }
         } else {
+            Text(stringResource(R.string.wake_settings_path), color = Steel)
             TextButton(onClick = onSelect) { Text(stringResource(R.string.wake_select)) }
+            if (settingsUnavailable) Text(stringResource(R.string.wake_settings_unavailable),
+                color = MaterialTheme.colorScheme.error)
         }
     }
 }

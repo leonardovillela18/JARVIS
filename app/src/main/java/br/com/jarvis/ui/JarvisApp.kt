@@ -84,7 +84,7 @@ internal fun JarvisApp(
     var animate by rememberSaveable { mutableStateOf(true) }
     var preview by rememberSaveable { mutableStateOf(CoreState.Idle) }
 
-    BoxWithConstraints {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Abyss)) {
         val expanded = maxWidth >= 840.dp
         val homeHeight = (maxHeight - if (expanded) 56.dp else 136.dp).coerceAtLeast(0.dp)
         BackHandler(destination != Destination.Home) {

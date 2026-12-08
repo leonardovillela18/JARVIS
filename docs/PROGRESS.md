@@ -1,5 +1,11 @@
 # Progresso
 
+## Temas, cartões de habilidades e seleção do assistente
+
+- A paleta de Mais é aplicada aos fundos, superfícies, bordas, diálogos e navegação. Habilidades oferece cartões expansíveis com uma frase de exemplo e controles de teste. Os cartões de contatos podem solicitar o acesso à agenda pelo diálogo do Android.
+- O botão de assistente padrão tenta abrir a tela de aplicativos padrão do Android e oferece o caminho manual quando necessário. A seleção na One UI e a aparência dos temas continuam pendentes de teste físico.
+- A primeira compilação encontrou um recurso Android novo enquanto a edição ainda estava em andamento. Após concluir os recursos, o Wrapper executou `testDebugUnitTest :app:assembleDebug` com sucesso no build debug sem assinatura.
+
 ## Assistente padrão e voz robótica
 
 - No Android 12 ou superior, o JARVIS pode receber a função de assistente padrão. A ativação por frase compara três exemplos acústicos em memória, com escuta local opt-in, notificação de parada e suspensão da captura quando o aparelho está bloqueado ou o JARVIS está visível. A sessão do assistente encaminha um acionamento de uso único à Activity.

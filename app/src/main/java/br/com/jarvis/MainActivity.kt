@@ -3,11 +3,12 @@ package br.com.jarvis
 import android.Manifest
 import android.app.KeyguardManager
 import android.app.NotificationManager
-import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -39,9 +40,7 @@ class MainActivity : ComponentActivity() {
     private val assistantVoice get() = (application as JarvisApplication).assistantVoice
     private var assistantSelected by mutableStateOf(false)
     private var enrollment: Job? = null
-    private val assistantRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        assistantSelected = AssistantVoice.selected(this)
-    }
+    private var assistantSettingsUnavailable by mutableStateOf(false)
     private val wakePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && hasWakePermissions()) trainWakePhrase()
         else assistantVoice.stop(failed = true)
@@ -108,7 +107,7 @@ class MainActivity : ComponentActivity() {
                     assistant = {
                         if (Build.VERSION.SDK_INT >= 31) {
                             val wake by assistantVoice.state.collectAsStateWithLifecycle()
-                            AssistantSettings(assistantSelected, wake, chatState.busy, ::selectAssistant,
+                            AssistantSettings(assistantSelected, wake, chatState.busy, assistantSettingsUnavailable, ::selectAssistant,
                                 ::requestWakePermissions, ::stopWakePhrase)
                         }
                     },
@@ -160,10 +159,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun selectAssistant() {
-        val role = getSystemService(RoleManager::class.java)
-        if (role.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
-            assistantRole.launch(role.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+        assistantSettingsUnavailable = false
+        for (action in listOf(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS, Settings.ACTION_SETTINGS)) {
+            try {
+                startActivity(Intent(action))
+                return
+            } catch (_: ActivityNotFoundException) {
+                continue
+            } catch (_: SecurityException) {
+                continue
+            }
         }
+        assistantSettingsUnavailable = true
     }
 
     private fun hasWakePermissions() =
