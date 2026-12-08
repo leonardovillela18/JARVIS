@@ -77,15 +77,25 @@ internal class InternetTools(private val session: InternetSession) {
         tool("consultarPagina", "Lê uma página de um domínio autorizado", "url", ToolParameter.Text("URL HTTPS sem consulta", 500)) { page(it) },
         tool("pesquisarInternet", "Pesquisa pela instância SearXNG configurada", "consulta", ToolParameter.Text("Texto da pesquisa", 200)) { search(it) },
         tool("consultarClima", "Consulta condições meteorológicas atuais no Brasil", "cidade", ToolParameter.Text("Cidade ou cidade, estado por extenso", 100)) { weather(it) },
+        tool("consultarPrevisao", "Consulta previsão para três dias no Brasil", "cidade", ToolParameter.Text("Cidade ou cidade, estado por extenso", 100)) { weather(it, forecast = true) },
+        tool("consultarCripto", "Consulta Bitcoin, Ethereum ou Solana em dólares", "ativo", ToolParameter.Text("BTC, ETH ou SOL", 16)) { crypto(it) },
         tool("consultarApi", "Lê o JSON de uma API pública cadastrada", "alias", ToolParameter.Text("Alias configurado", 32)) { api(it) },
+        market("consultarDolar", "Consulta a taxa de referência do dólar americano em reais", dollar = true),
+        market("consultarEuro", "Consulta a taxa de referência do euro em reais", dollar = false),
     )
 
     private fun tool(
         name: String, description: String, arg: String, parameter: ToolParameter.Text,
         action: suspend InternetEngine.(String) -> InternetResult,
-    ) = ToolDefinition(name, description, mapOf(arg to parameter), needsConfirmation = true, timeoutMillis = 20_000) { call ->
+    ) = ToolDefinition(name, description, mapOf(arg to parameter), needsConfirmation = true, timeoutMillis = 20_000,
+        cloudAllowed = name != "consultarApi") { call ->
         session.run { action(call.text(arg).trim()) }
     }
+
+    private fun market(name: String, description: String, dollar: Boolean) =
+        ToolDefinition(name, description, needsConfirmation = true, timeoutMillis = 20_000, cloudAllowed = true) {
+            session.run { exchangeRate(dollar) }
+        }
 }
 
 private fun InternetFailure.portuguese(status: Int?): String = when (this) {

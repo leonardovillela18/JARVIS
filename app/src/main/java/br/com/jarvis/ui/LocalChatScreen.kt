@@ -59,6 +59,8 @@ internal fun LocalChatScreen(state: ChatState, model: ChatViewModel, onStartVoic
         Text(stringResource(error.label), color = MaterialTheme.colorScheme.error)
     }
     if (state.managing) LinearProgressIndicator(Modifier.fillMaxWidth())
+    val agentStatus = if (state.toolExecuting) R.string.core_executing else state.agentPhase?.label
+    agentStatus?.let { Text(stringResource(it), color = Steel, style = MaterialTheme.typography.bodySmall) }
 
     JarvisPanel {
         state.memoryNotice?.let {
@@ -131,10 +133,10 @@ internal fun LocalChatScreen(state: ChatState, model: ChatViewModel, onStartVoic
                 metrics.firstTextMillis?.let { Text(stringResource(R.string.ai_first_text, it), color = Steel) }
                 metrics.generatedTokens?.let { Text(stringResource(R.string.ai_generated, it), color = Steel) }
                 metrics.decodeTokensPerSecond?.let { Text(stringResource(R.string.ai_rate, it), color = Steel) }
-                Text(
-                    stringResource(R.string.ai_ram, metrics.availableRamBeforeBytes / 1048576, metrics.availableRamAfterBytes / 1048576),
-                    color = Steel,
-                )
+                if (metrics.availableRamBeforeBytes > 0) {
+                    Text(stringResource(R.string.ai_ram, metrics.availableRamBeforeBytes / 1048576,
+                        metrics.availableRamAfterBytes / 1048576), color = Steel)
+                }
             }
         }
     }
@@ -289,4 +291,7 @@ internal val AIError.label: Int
         AIError.ContextTooLong -> R.string.ai_error_context
         AIError.Runtime -> R.string.ai_error_runtime
         AIError.Timeout -> R.string.ai_error_timeout
+        AIError.ProviderAuthentication -> R.string.ai_provider_auth
+        AIError.ProviderQuota -> R.string.ai_provider_quota
+        AIError.ProviderUnavailable -> R.string.ai_provider_unavailable
     }

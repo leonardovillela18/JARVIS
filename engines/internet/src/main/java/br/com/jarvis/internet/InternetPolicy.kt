@@ -63,6 +63,7 @@ class InternetConfig(
     searchOrigin: String? = null,
     publicApis: Map<String, String> = emptyMap(),
     val weatherAllowed: Boolean = false,
+    val marketAllowed: Boolean = false,
 ) {
     internal val hosts: Set<String>
     internal val search: HttpUrl?

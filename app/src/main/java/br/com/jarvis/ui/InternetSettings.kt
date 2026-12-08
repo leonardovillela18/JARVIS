@@ -30,6 +30,7 @@ internal fun InternetSettings(session: InternetSession) {
     var search by rememberSaveable { mutableStateOf("") }
     var apis by rememberSaveable { mutableStateOf("") }
     var weather by rememberSaveable { mutableStateOf(false) }
+    var market by rememberSaveable { mutableStateOf(false) }
     var invalid by rememberSaveable { mutableStateOf(false) }
 
     JarvisPanel {
@@ -44,6 +45,8 @@ internal fun InternetSettings(session: InternetSession) {
             label = { Text(stringResource(R.string.internet_apis)) }, maxLines = 4)
         Text(stringResource(R.string.internet_weather))
         Switch(checked = weather, onCheckedChange = { weather = it })
+        Text(stringResource(R.string.internet_market))
+        Switch(checked = market, onCheckedChange = { market = it })
         if (invalid) Text(stringResource(R.string.internet_invalid), color = MaterialTheme.colorScheme.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
@@ -53,6 +56,7 @@ internal fun InternetSettings(session: InternetSession) {
                         search.trim().ifBlank { null },
                         parseApis(apis),
                         weather,
+                        market,
                     ))
                     false
                 } catch (_: InternetException) {
@@ -60,7 +64,7 @@ internal fun InternetSettings(session: InternetSession) {
                 } catch (_: IllegalArgumentException) {
                     true
                 }
-            }, enabled = weather || hosts.isNotBlank() || search.isNotBlank() || apis.isNotBlank()) {
+            }, enabled = weather || market || hosts.isNotBlank() || search.isNotBlank() || apis.isNotBlank()) {
                 Text(stringResource(R.string.internet_apply))
             }
             TextButton(onClick = session::disable, enabled = active) { Text(stringResource(R.string.internet_disable)) }

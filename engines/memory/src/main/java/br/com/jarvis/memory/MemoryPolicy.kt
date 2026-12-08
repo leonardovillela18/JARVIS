@@ -3,6 +3,8 @@ package br.com.jarvis.memory
 import java.text.Normalizer
 import java.util.Locale
 
+fun containsLikelyCredential(value: String): Boolean = MemoryPolicy.likelyCredential(value)
+
 internal object MemoryPolicy {
     private val marks = Regex("\\p{M}+")
     private val words = Regex("[\\p{L}\\p{N}]+")
@@ -13,7 +15,7 @@ internal object MemoryPolicy {
         |\bbearer\s+\S+
         |-----BEGIN\s+[^\r\n-]*PRIVATE\s+KEY-----
         |\beyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+\b
-        |\b(?:sk-[a-z0-9_-]{12,}|gh[pousr]_[a-z0-9_]{12,}|hf_[a-z0-9]{12,}|AKIA[A-Z0-9]{16})\b
+        |\b(?:sk-[a-z0-9_-]{12,}|gh[pousr]_[a-z0-9_]{12,}|hf_[a-z0-9]{12,}|AKIA[A-Z0-9]{16}|AIza[a-z0-9_-]{20,})\b
         """.trimIndent(),
     )
 

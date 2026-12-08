@@ -14,6 +14,22 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class InternetEngineTest {
+    @Test fun marketQuotesExposeReferenceDateAndTradeTime() = runTest {
+        val engine = InternetEngine(InternetConfig(marketAllowed = true), InternetTransport {
+            if (it.host == "www.ecb.europa.eu") {
+                WebResponse("""<root><Cube><Cube time="2026-12-07"><Cube currency="USD" rate="1.25"/><Cube currency="BRL" rate="6.25"/></Cube></Cube></root>""",
+                    "text/xml", 0)
+            } else {
+                assertEquals("/products/ETH-USD/ticker", it.encodedPath)
+                WebResponse("""{"price":"1250.34","time":"2026-12-07T12:30:05Z"}""", "application/json", 0)
+            }
+        })
+        assertEquals("2026-12-07", engine.exchangeRate(dollar = true).fields["data_referencia"])
+        assertEquals("5.0000", engine.exchangeRate(dollar = true).fields["valor_BRL"].toString())
+        assertEquals("6.25", engine.exchangeRate(dollar = false).fields["valor_BRL"].toString())
+        assertEquals("2026-12-07T12:30:05Z", engine.crypto("Ethereum").fields["ultimo_negocio_UTC"])
+    }
+
     @Test
     fun removesActiveHtmlAndCachesOnlyUntilTtl() = runTest {
         var hits = 0
@@ -130,12 +146,15 @@ class InternetEngineTest {
     fun livePublicHttpsAndOpenMeteo() {
         assumeTrue(System.getenv("JARVIS_INTERNET_SMOKE") == "1")
         kotlinx.coroutines.runBlocking {
-            val engine = InternetEngine(InternetConfig(pageHosts = setOf("www.iana.org"), weatherAllowed = true))
+            val engine = InternetEngine(InternetConfig(pageHosts = setOf("www.iana.org"), weatherAllowed = true, marketAllowed = true))
             val page = engine.page("https://www.iana.org/domains/reserved")
             assertTrue(page.fields.getValue("trecho").toString().contains("example", ignoreCase = true))
             val weather = engine.weather("Curitiba, Paraná")
             assertTrue(weather.fields["temperatura_C"] is Number)
             assertTrue(weather.sources.any { it.url.startsWith("https://api.open-meteo.com/") })
+            val forecast = engine.weather("Curitiba, Paraná", forecast = true)
+            assertEquals(3, (forecast.fields["dias"] as List<*>).size)
+            assertTrue(engine.exchangeRate(dollar = true).fields["valor_BRL"] is Number)
         }
     }
 }

@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import br.com.jarvis.automation.AllowedAppLauncher
 import br.com.jarvis.ui.ToolApprovalDialog
 import br.com.jarvis.ui.AssistantSettings
+import br.com.jarvis.ui.AIProviderSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 
@@ -57,6 +58,7 @@ class MainActivity : ComponentActivity() {
                 ChatViewModel(app.agent, app.models, app.voiceEngine, app.speechEngine, app.memory,
                     isForeground = { app.toolForeground },
                     recognitionUnavailableMessage = { app.getString(R.string.voice_network_spoken) },
+                    providerOptions = app.aiEngine::options,
                 )
             }
         }
@@ -103,6 +105,7 @@ class MainActivity : ComponentActivity() {
                         SmartDevices(devicesState, devices)
                     },
                     internet = { InternetSettings((application as JarvisApplication).internet) },
+                    providers = { AIProviderSettings((application as JarvisApplication).aiEngine, chatState.busy) },
                     updates = { UpdateSettings((application as JarvisApplication).updates) },
                     assistant = {
                         if (Build.VERSION.SDK_INT >= 31) {

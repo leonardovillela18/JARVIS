@@ -1,0 +1,110 @@
+package br.com.jarvis.hybrid
+
+import android.content.Context
+import br.com.jarvis.ai.AIEngine
+import br.com.jarvis.ai.AIError
+import br.com.jarvis.ai.AIException
+import br.com.jarvis.ai.AIProvider
+import br.com.jarvis.ai.ChatRequest
+import br.com.jarvis.ai.GenerationEvent
+import br.com.jarvis.ai.ProviderUsage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+class LlamaAIProvider(private val engine: AIEngine) : AIEngine by engine
+
+/** The selected provider is captured in ChatRequest so both inference phases use the same route. */
+class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
+    private val local = LlamaAIProvider(localEngine)
+    private val mutableSelected = MutableStateFlow(AIProvider.Llama)
+    val selected = mutableSelected.asStateFlow()
+    private val mutableUsage = MutableStateFlow<Map<AIProvider, ProviderUsage>>(emptyMap())
+    val usage = mutableUsage.asStateFlow()
+    private val mutableTechnicalHistory = MutableStateFlow(true)
+    val technicalHistory = mutableTechnicalHistory.asStateFlow()
+    private val transport = OfficialAITransport()
+    private val store = CredentialStore(context.applicationContext)
+    private val lock = Mutex()
+    private var loaded = false
+    private var cloud: CloudConfiguration? = null
+
+    fun recordTechnicalHistory(enabled: Boolean) {
+        mutableTechnicalHistory.value = enabled
+    }
+
+    suspend fun configure(provider: AIProvider, key: String = "", shareHistory: Boolean = false,
+        shareMemory: Boolean = false, maxCalls: Int = 4): Boolean = lock.withLock {
+        loadLocked()
+        val cleanKey = key.trim().ifBlank { cloud?.takeIf { it.provider == provider }?.key.orEmpty() }
+        val online = provider == AIProvider.Gemini || provider == AIProvider.OpenAI
+        if (online && (cleanKey.length !in 12..512 || cleanKey.any { it.code !in 33..126 } || maxCalls !in 1..8)) {
+            return@withLock false
+        }
+        val next = CloudConfiguration(provider, if (online) cleanKey else "", shareHistory && online,
+            shareMemory && provider == AIProvider.Gemini, maxCalls.coerceIn(1, 8))
+        try {
+            withContext(Dispatchers.IO) { store.write(next) }
+        } catch (_: java.io.IOException) {
+            return@withLock false
+        } catch (_: java.security.GeneralSecurityException) {
+            return@withLock false
+        } catch (_: SecurityException) {
+            return@withLock false
+        }
+        cloud = next
+        mutableSelected.value = provider
+        true
+    }
+
+    private suspend fun loadLocked() {
+        if (loaded) return
+        cloud = withContext(Dispatchers.IO) { store.read() }
+        mutableSelected.value = cloud?.provider ?: AIProvider.Llama
+        loaded = true
+    }
+
+    suspend fun options(): ProviderOptions = lock.withLock {
+        loadLocked()
+        ProviderOptions(mutableSelected.value, cloud?.shareMemory == true, cloud?.maxCalls ?: 4,
+            cloud?.shareHistory == true)
+    }
+
+    override fun generate(request: ChatRequest) = flow<GenerationEvent> {
+        if (request.provider == AIProvider.Llama) {
+            emitAll(local.generate(request))
+            return@flow
+        }
+        val session = lock.withLock { cloud }?.takeIf { it.provider == request.provider }
+            ?: throw AIException(AIError.ProviderAuthentication)
+        val cloudRequest = request.copy(
+            history = if (session.shareHistory) request.history.filter { it.carryContext }.takeLast(6) else emptyList(),
+            memoryContext = request.memoryContext.takeIf { session.shareMemory },
+        )
+        val provider = when (request.provider) {
+            AIProvider.Gemini -> GeminiAIProvider
+            AIProvider.OpenAI -> OpenAIProvider
+            AIProvider.Llama, AIProvider.Offline -> throw AIException(AIError.ModelMissing)
+        }
+        emitAll(provider.generate(cloudRequest, session.key, transport) { delta ->
+            mutableUsage.update { previous ->
+                val total = previous[request.provider] ?: ProviderUsage()
+                previous + (request.provider to ProviderUsage(
+                    total.requests + delta.requests, total.inputTokens + delta.inputTokens,
+                    total.outputTokens + delta.outputTokens,
+                ))
+            }
+        })
+    }
+}
+
+data class ProviderOptions(val provider: AIProvider, val shareMemory: Boolean, val maxCalls: Int, val shareHistory: Boolean)
+
+internal class CloudConfiguration(val provider: AIProvider, val key: String, val shareHistory: Boolean,
+    val shareMemory: Boolean, val maxCalls: Int)

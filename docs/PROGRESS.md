@@ -1,5 +1,11 @@
 # Progresso
 
+## IA híbrida e ferramentas do Gemini
+
+- O módulo `hybrid-ai` integra Gemini, Llama e OpenAI opcional. O orquestrador prioriza Gemini quando ativo, mantém pedidos privados reconhecidos no aparelho e usa alternativas locais em falhas que antecedem a execução. Registra resultados reais, limita e deduplica chamadas e envia as partes e IDs exigidos pelo protocolo oficial.
+- Configurações permite escolher o provedor, guardar a chave cifrada pelo Android Keystore, autorizar contexto e consultar contadores da sessão. O guia [IA híbrida](HYBRID_AI.md) descreve os modos, as fontes e o caminho para um backend autenticado.
+- O Wrapper concluiu `testDebugUnitTest :app:assembleDebug` com 72 testes aprovados, zero falhas e zero ignorados, incluindo o teste HTTPS com BCE, Open-Meteo e IANA. Os testes de Gemini e OpenAI com respostas de teste validam o contrato local. Chamadas autenticadas e a proteção do Keystore ainda precisam de verificação no aparelho. A rede de validação bloqueou a Coinbase Exchange.
+
 ## Grade de habilidades com ícones
 
 - Habilidades passou a usar uma grade adaptável com ícones, exemplos de voz e uma janela de controles por cartão. Ao testar, o resultado volta a ficar visível na tela. As permissões e confirmações usam o fluxo existente.

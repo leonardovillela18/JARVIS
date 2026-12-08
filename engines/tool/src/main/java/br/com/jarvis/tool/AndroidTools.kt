@@ -43,27 +43,27 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
     }
 
     fun registry(extra: List<ToolDefinition> = emptyList()) = ToolRegistry(listOf(
-        ToolDefinition("consultarHora", "Hora local atual") {
+        ToolDefinition("consultarHora", "Hora local atual", parallelSafe = true) {
             val time = LocalTime.now(clock).format(DateTimeFormatter.ofPattern("HH:mm", locale))
             ToolResult.success("Hora local: $time (${clock.zone.id}).")
         },
-        ToolDefinition("consultarData", "Data local de hoje") {
+        ToolDefinition("consultarData", "Data local de hoje", parallelSafe = true) {
             val date = LocalDate.now(clock).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
             ToolResult.success("Data local: $date.")
         },
         ToolDefinition("abrirAplicativo", "Abre um app instalado pelo nome exibido",
             mapOf("nome" to ToolParameter.Text("Nome do aplicativo", 80)),
             needsConfirmation = true, directWhenExplicit = true, execute = ::openApp),
-        ToolDefinition("consultarBateria", "Percentual atual da bateria", execute = { readBattery() }),
-        ToolDefinition("consultarArmazenamento", "Espaço disponível no armazenamento interno", execute = { readStorage() }),
+        ToolDefinition("consultarBateria", "Percentual atual da bateria", parallelSafe = true, execute = { readBattery() }),
+        ToolDefinition("consultarArmazenamento", "Espaço disponível no armazenamento interno", parallelSafe = true, execute = { readStorage() }),
         ToolDefinition("ajustarVolume", "Ajusta o volume de mídia",
             mapOf("percentual" to ToolParameter.Integer("Intensidade de 0 a 100", 0..100)),
             setOf(ToolPermission.AudioSettings), needsConfirmation = true, execute = ::setVolume),
         ToolDefinition("consultarMemoria", "Consulta uma informação pessoal salva no JARVIS",
-            mapOf("chave" to key), needsConfirmation = true, execute = ::findMemory),
+            mapOf("chave" to key), needsConfirmation = true, privateTurn = true, execute = ::findMemory),
         ToolDefinition("salvarMemoria", "Guarda uma informação pessoal local em uma chave nova",
             mapOf("chave" to key, "valor" to ToolParameter.Text("Informação para guardar", 240)),
-            needsConfirmation = true, execute = ::saveMemory),
+            needsConfirmation = true, privateTurn = true, execute = ::saveMemory),
         ToolDefinition("criarLembrete", "Agenda uma notificação local de horário aproximado",
             mapOf(
                 "titulo" to ToolParameter.Text("Texto do lembrete", 100),

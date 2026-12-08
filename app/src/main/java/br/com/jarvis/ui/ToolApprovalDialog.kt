@@ -108,7 +108,8 @@ private val String.confirmLabel: Int get() = when (this) {
     "consultarConsumo" -> R.string.smart_consumption
     "listarDispositivos" -> R.string.smart_list
     "controlarDispositivo" -> R.string.smart_control
-    "consultarPagina", "pesquisarInternet", "consultarClima", "consultarApi" -> R.string.internet_confirm
+    "consultarPagina", "pesquisarInternet", "consultarClima", "consultarPrevisao", "consultarApi",
+    "consultarDolar", "consultarEuro", "consultarCripto" -> R.string.internet_confirm
     "consultarContato", "discarContato" -> R.string.native_confirm_contact
     "ligacaoDiretaContato" -> R.string.native_confirm_direct
     "salvarApelidoContato", "removerApelidoContato" -> R.string.native_confirm_alias

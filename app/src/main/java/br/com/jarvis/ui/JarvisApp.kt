@@ -77,6 +77,7 @@ internal fun JarvisApp(
     memories: @Composable () -> Unit,
     devices: @Composable () -> Unit,
     internet: @Composable () -> Unit,
+    providers: @Composable () -> Unit,
     updates: @Composable () -> Unit,
     assistant: @Composable () -> Unit,
 ) {
@@ -149,6 +150,7 @@ internal fun JarvisApp(
                             Destination.Devices -> devices()
                             Destination.Memories -> memories()
                             Destination.Settings -> {
+                                providers()
                                 SettingsScreen(animate, onAnimate = { animate = it })
                                 VoiceSettings(chatState, chat)
                                 assistant()

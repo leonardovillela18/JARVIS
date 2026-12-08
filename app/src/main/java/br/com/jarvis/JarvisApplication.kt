@@ -2,8 +2,8 @@ package br.com.jarvis
 
 import android.app.Application
 import android.app.KeyguardManager
-import br.com.jarvis.ai.AIEngine
 import br.com.jarvis.ai.ExecuTorchAIEngine
+import br.com.jarvis.hybrid.HybridAIEngine
 import br.com.jarvis.ai.ModelManager
 import br.com.jarvis.memory.RoomMemoryRepository
 import br.com.jarvis.speech.AndroidSpeechEngine
@@ -22,7 +22,7 @@ class JarvisApplication : Application() {
     internal val assistantVoice = AssistantVoice()
     val memory by lazy { RoomMemoryRepository(this) }
     val models by lazy { ModelManager(this) }
-    val aiEngine: AIEngine by lazy { ExecuTorchAIEngine(this, models) }
+    val aiEngine by lazy { HybridAIEngine(this, ExecuTorchAIEngine(this, models)) }
     val voiceEngine by lazy { AndroidVoiceEngine(this) }
     val speechEngine by lazy { AndroidSpeechEngine(this) }
     val smartHome by lazy { SmartHomeSession { toolForeground } }
@@ -54,7 +54,9 @@ class JarvisApplication : Application() {
             aiEngine, registry, ToolExecutor(registry, tools.permissions(), {
                 toolForeground && !getSystemService(KeyguardManager::class.java).isDeviceLocked
             }),
-            memory = memory, audit = memory::recordTool, localCommands = LocalCommandEngine(),
+            memory = memory,
+            audit = { name, status -> if (aiEngine.technicalHistory.value) memory.recordTool(name, status) },
+            localCommands = LocalCommandEngine(),
         )
     }
 }

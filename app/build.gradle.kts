@@ -36,6 +36,7 @@ kotlin {
 dependencies {
     implementation(project(":engines:memory"))
     implementation(project(":engines:ai"))
+    implementation(project(":engines:hybrid-ai"))
     implementation(project(":engines:voice"))
     implementation(project(":engines:speech"))
     implementation(project(":engines:tool"))

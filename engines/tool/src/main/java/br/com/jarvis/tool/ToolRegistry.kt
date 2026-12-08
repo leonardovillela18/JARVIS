@@ -1,5 +1,8 @@
 package br.com.jarvis.tool
 
+import br.com.jarvis.ai.AIFunction
+import br.com.jarvis.ai.FunctionParameter
+
 class ToolRegistry(definitions: List<ToolDefinition>) {
     private val tools = definitions.associateBy(ToolDefinition::name)
 
@@ -9,6 +12,14 @@ class ToolRegistry(definitions: List<ToolDefinition>) {
     }
 
     fun lookup(name: String): ToolDefinition? = tools[name]
+
+    internal fun cloudFunctions(includeNative: Boolean) = tools.values.filter {
+        includeNative || (it.cloudAllowed && !it.localOnly && !it.privateTurn)
+    }.map { tool ->
+        AIFunction(tool.name, tool.description, tool.parameters.mapValues { (_, param) ->
+            FunctionParameter(param.schema().getValue("type").toString(), param.description)
+        })
+    }
 
     internal val promptSchema = tools.values.filterNot { it.localOnly }.joinToString("\n", prefix = "\n") { tool ->
         val arguments = tool.parameters.entries.joinToString(", ") { (name, parameter) ->

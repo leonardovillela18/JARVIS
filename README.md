@@ -51,6 +51,8 @@ Em Android 11 ou superior, a depuração sem fio também é possível por paream
 
 ## 4. Baixar ou importar o Llama
 
+Para conversar sem baixar a Llama, abra **Configurações → Inteligência artificial** e configure o Gemini com uma chave do seu próprio projeto gratuito. O JARVIS também oferece um modo de comandos locais e consultas públicas autorizadas. [Configuração, privacidade e ferramentas](docs/HYBRID_AI.md)
+
 1. Abra **Chat**, escolha **1B** para começar e abra **Licença e acesso Meta**. Revise a licença e faça o login exigido pelo provedor.
 2. Obtenha um Llama 3.2 Instruct SpinQuant INT4 exportado como `.pte` para XNNPACK e o `tokenizer.model` tiktoken original. O botão **Exportações para download** lista variantes publicadas. Transfira os arquivos ao telefone se baixar no computador. O 3B requer mais armazenamento e RAM.
 3. Volte ao Chat, confirme que tem autorização para usar os arquivos, selecione ambos pelo seletor Android e toque em **Importar modelo**. A importação cria uma cópia privada. Envie uma mensagem e, com um modelo compatível já importado, repita em modo avião para verificar inferência local. Os pesos não são distribuídos no APK. [Variante, exportação e teste físico](docs/AI_ENGINE.md)

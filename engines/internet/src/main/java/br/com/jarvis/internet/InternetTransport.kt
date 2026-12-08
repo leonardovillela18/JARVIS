@@ -45,7 +45,7 @@ internal class PublicHttpsTransport : InternetTransport {
     override suspend fun get(url: HttpUrl): WebResponse = suspendCancellableCoroutine { waiting ->
         val call = client.newCall(Request.Builder().url(url)
             .header("User-Agent", "JARVIS-Android/0.1")
-            .header("Accept", "application/json, text/html, text/plain")
+            .header("Accept", "application/json, text/html, text/plain, application/xml, text/xml")
             .build())
         waiting.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
@@ -79,7 +79,8 @@ internal class PublicHttpsTransport : InternetTransport {
         val payload = body ?: throw InternetException(InternetFailure.InvalidData)
         val mediaType = payload.contentType() ?: throw InternetException(InternetFailure.InvalidData)
         val mime = "${mediaType.type}/${mediaType.subtype}"
-        if (mime !in setOf("text/html", "text/plain", "application/json") && !mime.endsWith("+json")) {
+        if (mime !in setOf("text/html", "text/plain", "application/json", "application/xml", "text/xml") &&
+            !mime.endsWith("+json")) {
             throw InternetException(InternetFailure.InvalidData)
         }
         val limit = 192 * 1024L

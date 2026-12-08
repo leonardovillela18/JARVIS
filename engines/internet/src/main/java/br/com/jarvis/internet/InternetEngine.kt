@@ -6,6 +6,12 @@ import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import okhttp3.HttpUrl
 import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.Instant
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import java.text.Normalizer
 import java.util.Locale
 import kotlinx.coroutines.currentCoroutineContext
@@ -71,7 +77,7 @@ class InternetEngine internal constructor(
             mapOf("resultados" to hits.map { mapOf("titulo" to it.first, "trecho" to it.third) }), item.cached)
     }
 
-    suspend fun weather(city: String): InternetResult {
+    suspend fun weather(city: String, forecast: Boolean = false): InternetResult {
         if (!config.weatherAllowed) throw InternetException(InternetFailure.NotAuthorized)
         val wanted = city.substringBefore(',').trim().normalized()
         val region = city.substringAfter(',', "").trim().normalized()
@@ -89,16 +95,41 @@ class InternetEngine internal constructor(
         val lat = location.number("latitude")?.toDouble()?.takeIf { it in -90.0..90.0 }
         val lon = location.number("longitude")?.toDouble()?.takeIf { it in -180.0..180.0 }
         if (lat == null || lon == null) throw InternetException(InternetFailure.InvalidData)
-        val url = FORECAST.newBuilder().addQueryParameter("latitude", lat.toString())
+        val target = FORECAST.newBuilder().addQueryParameter("latitude", lat.toString())
             .addQueryParameter("longitude", lon.toString()).addQueryParameter("timezone", "auto")
-            .addQueryParameter("current", "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code").build()
+        if (forecast) target.addQueryParameter("daily", "temperature_2m_min,temperature_2m_max,precipitation_probability_max")
+            .addQueryParameter("forecast_days", "3")
+        else target.addQueryParameter("current", "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code")
+        val url = target.build()
         val fetched = fetch(url, 300_000)
         val weather = fetched.response.jsonObject()
-        val current = weather.get("current")?.takeIf(JsonElement::isJsonObject)?.asJsonObject
-            ?: throw InternetException(InternetFailure.InvalidData)
         val place = listOfNotNull(location.text("name"), location.text("admin1")).joinToString(", ").clean(100)
         val fields = linkedMapOf<String, Any>("local" to place)
         weather.text("timezone")?.clean(50)?.let { fields["fuso"] = it }
+        val sources = listOf(InternetSource("Open-Meteo · CC BY 4.0", "https://open-meteo.com/en/license"),
+            InternetSource("Dados Open-Meteo utilizados", url.toString()),
+            InternetSource("GeoNames via Open-Meteo", "https://open-meteo.com/en/docs/geocoding-api"))
+        if (forecast) {
+            val daily = weather.get("daily")?.takeIf(JsonElement::isJsonObject)?.asJsonObject
+                ?: throw InternetException(InternetFailure.InvalidData)
+            fun dayValues(key: String) = daily.get(key)?.takeIf(JsonElement::isJsonArray)?.asJsonArray?.toList().orEmpty()
+            val dates = dayValues("time")
+            val low = dayValues("temperature_2m_min")
+            val high = dayValues("temperature_2m_max")
+            val rain = dayValues("precipitation_probability_max")
+            if (dates.size !in 1..3 || listOf(low.size, high.size, rain.size).any { it != dates.size }) invalid()
+            fun value(entry: JsonElement) = entry.takeIf(JsonElement::isJsonPrimitive)?.asString ?: invalid()
+            val days = dates.indices.map { index ->
+                mapOf("data_local" to validDate(value(dates[index])), "minima_C" to decimal(value(low[index])),
+                    "maxima_C" to decimal(value(high[index])), "chuva_pct" to decimal(value(rain[index])))
+            }
+            fields["dias"] = days
+            return InternetResult("Previsão Open-Meteo para $place: " + days.joinToString(" • ") {
+                "${it["data_local"]}: ${it["minima_C"]} a ${it["maxima_C"]} °C, chance de chuva de ${it["chuva_pct"]}%"
+            }, sources, fields, fetched.cached)
+        }
+        val current = weather.get("current")?.takeIf(JsonElement::isJsonObject)?.asJsonObject
+            ?: throw InternetException(InternetFailure.InvalidData)
         current.text("time")?.clean(30)?.let { fields["horario_local"] = it }
         val temperature = current.number("temperature_2m") ?: throw InternetException(InternetFailure.InvalidData)
         fields["temperatura_C"] = temperature
@@ -106,12 +137,48 @@ class InternetEngine internal constructor(
         current.number("precipitation")?.let { fields["precipitacao_mm"] = it }
         current.number("wind_speed_10m")?.let { fields["vento_kmh"] = it }
         current.number("weather_code")?.let { fields["codigo_WMO"] = it }
-        return InternetResult("Open-Meteo, $place: $temperature °C. Dados de modelo meteorológico.",
-            listOf(InternetSource("Open-Meteo · CC BY 4.0", "https://open-meteo.com/en/license"),
-                InternetSource("Previsão Open-Meteo utilizada", url.toString()),
-                InternetSource("GeoNames via Open-Meteo", "https://open-meteo.com/en/docs/geocoding-api")),
-            fields, fetched.cached)
+        val time = fields["horario_local"]?.let { " Horário local: $it." }.orEmpty()
+        return InternetResult("Open-Meteo, $place: $temperature °C. Dados de modelo meteorológico.$time",
+            sources, fields, fetched.cached)
     }
+
+    suspend fun exchangeRate(dollar: Boolean): InternetResult {
+        if (!config.marketAllowed) throw InternetException(InternetFailure.NotAuthorized)
+        val item = fetch(ECB, 300_000)
+        val daily = Jsoup.parse(item.response.body, "", Parser.xmlParser()).selectFirst("Cube[time]") ?: invalid()
+        val date = validDate(daily.attr("time"))
+        fun rate(code: String) = decimal(daily.selectFirst("Cube[currency=$code]")?.attr("rate").orEmpty())
+            .takeIf { it.signum() > 0 } ?: invalid()
+        val brl = rate("BRL")
+        val price = if (dollar) brl.divide(rate("USD"), 4, RoundingMode.HALF_UP) else brl
+        val code = if (dollar) "USD" else "EUR"
+        val label = if (dollar) "Dólar americano" else "Euro"
+        return InternetResult("$label: R$ ${price.toPlainString().replace('.', ',')}. " +
+            "Referência do Banco Central Europeu em $date.", listOf(InternetSource("Banco Central Europeu", ECB.toString())),
+            mapOf("moeda" to code, "valor_BRL" to price, "data_referencia" to date, "tipo" to "taxa de referência diária"), item.cached)
+    }
+
+    suspend fun crypto(asset: String): InternetResult {
+        if (!config.marketAllowed) throw InternetException(InternetFailure.NotAuthorized)
+        val code = coins[asset.trim().normalized()] ?: throw InternetException(InternetFailure.NotFound)
+        val url = COINBASE.newBuilder().addPathSegment("$code-USD").addPathSegment("ticker").build()
+        val item = fetch(url, 45_000)
+        val body = item.response.jsonObject()
+        val price = decimal(body.text("price").orEmpty()).takeIf { it.signum() > 0 } ?: invalid()
+        val time = try { Instant.parse(body.text("time").orEmpty()).toString() }
+        catch (_: DateTimeParseException) { invalid() }
+        return InternetResult("$code: US$ ${price.toPlainString().replace('.', ',')}. Último negócio na Coinbase Exchange: $time (UTC).",
+            listOf(InternetSource("Coinbase Exchange · $code/USD", url.toString())),
+            mapOf("ativo" to code, "valor_USD" to price, "ultimo_negocio_UTC" to time), item.cached)
+    }
+
+    private fun decimal(value: String): BigDecimal =
+        value.takeIf { it.matches(Regex("-?\\d{1,12}(?:\\.\\d{1,10})?")) }?.toBigDecimalOrNull() ?: invalid()
+
+    private fun validDate(value: String): String = try { LocalDate.parse(value).toString() }
+    catch (_: DateTimeParseException) { invalid() }
+
+    private fun invalid(): Nothing = throw InternetException(InternetFailure.InvalidData)
 
     suspend fun api(alias: String): InternetResult {
         val url = config.apis[alias] ?: throw InternetException(InternetFailure.NotAuthorized)
@@ -183,5 +250,8 @@ class InternetEngine internal constructor(
     private companion object {
         val GEOCODER = InternetPolicy.url("https://geocoding-api.open-meteo.com/v1/search")
         val FORECAST = InternetPolicy.url("https://api.open-meteo.com/v1/forecast")
+        val ECB = InternetPolicy.url("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml")
+        val COINBASE = InternetPolicy.url("https://api.exchange.coinbase.com/products")
+        val coins = mapOf("btc" to "BTC", "bitcoin" to "BTC", "eth" to "ETH", "ethereum" to "ETH", "sol" to "SOL", "solana" to "SOL")
     }
 }

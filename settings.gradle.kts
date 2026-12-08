@@ -17,6 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "JARVIS"
 include(":app", ":engines:memory", ":engines:ai", ":engines:voice", ":engines:speech")
 include(":engines:tool")
+include(":engines:hybrid-ai")
 include(":engines:smart-home", ":engines:automation")
 include(":engines:internet")
 include(":engines:update")

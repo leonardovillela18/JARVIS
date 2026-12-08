@@ -51,6 +51,8 @@ data class ToolDefinition(
     val privateTurn: Boolean = false,
     val prepare: (suspend (ToolCall) -> ToolPreparation)? = null,
     val directWhenExplicit: Boolean = false,
+    val cloudAllowed: Boolean = false,
+    val parallelSafe: Boolean = false,
     val execute: suspend (ToolCall) -> ToolResult,
 )
 

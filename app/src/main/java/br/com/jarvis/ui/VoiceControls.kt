@@ -22,6 +22,7 @@ import br.com.jarvis.VoicePhase
 import br.com.jarvis.VoiceState
 import br.com.jarvis.WakeState
 import br.com.jarvis.speech.SpeechFailure
+import br.com.jarvis.tool.AgentPhase
 import br.com.jarvis.voice.OfflineRecognition
 import br.com.jarvis.voice.RecognitionRoute
 import br.com.jarvis.voice.VoiceFailure
@@ -191,4 +192,12 @@ private val SpeechFailure.label: Int
         SpeechFailure.Unavailable -> R.string.speech_unavailable
         SpeechFailure.MissingVoice -> R.string.speech_missing_voice
         SpeechFailure.Playback -> R.string.speech_error
+    }
+
+internal val AgentPhase.label: Int
+    get() = when (this) {
+        AgentPhase.Interpreting -> R.string.agent_interpreting
+        AgentPhase.Planning -> R.string.agent_planning
+        AgentPhase.Analyzing -> R.string.agent_analyzing
+        AgentPhase.Responding -> R.string.agent_responding
     }

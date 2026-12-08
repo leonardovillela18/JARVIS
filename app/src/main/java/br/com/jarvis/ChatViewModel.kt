@@ -4,6 +4,9 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.jarvis.ai.AIError
+import br.com.jarvis.ai.AIProvider
+import br.com.jarvis.hybrid.ProviderOptions
+import br.com.jarvis.tool.AgentPhase
 import br.com.jarvis.ai.AIException
 import br.com.jarvis.ai.ChatRequest
 import br.com.jarvis.ai.ChatTurn
@@ -76,6 +79,7 @@ data class ChatState(
     val voice: VoiceState = VoiceState(),
     val approval: ToolApproval? = null,
     val toolExecuting: Boolean = false,
+    val agentPhase: AgentPhase? = null,
     val toolResult: ToolResult? = null,
     val memoryNotice: MemoryNotice? = null,
     val unsaved: ChatTurn? = null,
@@ -94,6 +98,7 @@ class ChatViewModel(
     private val memory: MemoryEngine,
     private val isForeground: () -> Boolean,
     private val recognitionUnavailableMessage: () -> String,
+    private val providerOptions: suspend () -> ProviderOptions,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ChatState())
     val state = mutableState.asStateFlow()
@@ -314,6 +319,8 @@ class ChatViewModel(
         }
         var response: String? = null
         try {
+            val options = providerOptions()
+            val provider = options.provider
             val history = try {
                 memory.observe(MemoryKind.Conversation, 8).first().asReversed().map {
                     ChatTurn(it.title, it.text, it.recall)
@@ -324,12 +331,16 @@ class ChatViewModel(
                 emptyList()
             }
             val answer = agent.respond(
-                ChatRequest(previous.model.id, message, history, previous.temperature, previous.maxTokens),
+                ChatRequest(previous.model.id, message, history, previous.temperature, previous.maxTokens,
+                    provider = provider, maxToolCalls = options.maxCalls, shareMemory = options.shareMemory),
                 confirm = ::awaitApproval,
                 onExecuting = { mutableState.update { it.copy(toolExecuting = true) } },
                 onResult = { result -> mutableState.update { it.copy(toolExecuting = false, toolResult = result, partial = "") } },
                 onText = { delta -> mutableState.update { it.copy(partial = it.partial + delta) } },
-                modelAvailable = previous.hasModel,
+                modelAvailable = provider == AIProvider.Gemini || provider == AIProvider.OpenAI ||
+                    (provider == AIProvider.Llama && previous.hasModel),
+                localModelAvailable = previous.hasModel,
+                onPhase = { phase -> mutableState.update { it.copy(agentPhase = phase) } },
             )
             response = answer.text
             val notice = try {
@@ -351,6 +362,7 @@ class ChatViewModel(
                 it.copy(
                     pending = null,
                     toolExecuting = false,
+                    agentPhase = null,
                     partial = "",
                     draft = if (response == null && it.toolResult == null && clearDraft && it.draft.isEmpty()) message else it.draft,
                 )

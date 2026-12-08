@@ -120,6 +120,8 @@ internal fun HomeScreen(
             }
         }
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val agentStatus = if (chat.toolExecuting) R.string.core_executing else chat.agentPhase?.label
+            agentStatus?.let { Text(stringResource(it), color = Steel, style = MaterialTheme.typography.bodySmall) }
             VoiceStatus(chat.voice, showFinalTranscript = true, onAllowSystem = onAllowSystem)
             if (chat.error != null) Text(stringResource(chat.error.label), color = MaterialTheme.colorScheme.error)
         }

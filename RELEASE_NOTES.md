@@ -1,5 +1,8 @@
 # Alterações do JARVIS
 
+- Em **Configurações → Inteligência artificial**, escolha Gemini, Llama local, comandos locais ou OpenAI opcional. O Gemini pode interpretar pedidos do Chat e da voz e solicitar mais de uma ação por interação.
+- Foram adicionadas cotações de dólar, euro e criptomoedas, além da previsão de três dias. As consultas públicas mostram a fonte e a data ou o horário disponível.
+
 - **Habilidades** ganhou uma grade de cartões com ícones e exemplos de voz. Toque em um cartão para abrir os controles e testar a ação.
 
 - A cor escolhida em **Mais** agora colore também fundos, cartões, navegação e campos do app.
