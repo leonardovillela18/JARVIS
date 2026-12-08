@@ -29,6 +29,7 @@ Autorize as fontes em **Configurações → Internet** e confirme cada acesso co
 
 ## Validação
 
+- Em **Configurações → Inteligência artificial**, **Testar conexão com Gemini** envia uma frase fixa ao modelo ativo pela mesma API do Chat, sem histórico, memórias ou funções. O painel também mostra o diagnóstico da última chamada do Chat, inclusive o código HTTP quando disponível. Ele distingue rede, chave, cota, modelo e rejeição da solicitação, sem mostrar detalhes privados enviados pelo servidor.
 - A suíte JVM verifica o contrato REST e os controles do agente com respostas de teste, sem consultar uma conta Gemini ou OpenAI.
 - O teste HTTPS opt-in verifica consultas ao BCE e ao Open-Meteo pelo Internet Engine, além da consulta existente à IANA. O acesso à Coinbase foi bloqueado pelo filtro de rede no Windows usado para validar.
 - Para a validação no Galaxy, forneça sua chave em Configurações, faça uma pergunta geral por voz, ligue a lanterna e depois diga “Agora pode desligar” com o histórico elegível ativo. Teste também um pedido composto, negue uma autorização e tente um pedido de memória protegida. A chamada autenticada aos provedores, o Keystore e as ações físicas precisam ser validados no aparelho.

@@ -1,10 +1,12 @@
 package br.com.jarvis.hybrid
 
-import br.com.jarvis.ai.AIError
 import br.com.jarvis.ai.AIException
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -33,25 +35,31 @@ internal class OfficialAITransport : AITransport {
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    continuation.resumeWithException(AIException(AIError.ProviderUnavailable))
+                    continuation.resumeWithException(providerError(when (e) {
+                        is UnknownHostException -> ProviderProblem.Dns
+                        is SSLException -> ProviderProblem.Tls
+                        is InterruptedIOException -> ProviderProblem.Timeout
+                        else -> ProviderProblem.Connection
+                    }))
                 }
 
                 override fun onResponse(call: Call, response: Response) {
                     val result = runCatching {
                         response.use {
-                            if (!it.isSuccessful) throw AIException(when (it.code) {
-                                400, 404 -> AIError.ProviderUnavailable
-                                401, 403 -> AIError.ProviderAuthentication
-                                402, 429 -> AIError.ProviderQuota
-                                else -> AIError.ProviderUnavailable
-                            })
+                            if (!it.isSuccessful) {
+                                val error = runCatching {
+                                    JsonParser.parseString(it.peekBody(16 * 1024L).string())
+                                        .asJsonObject.getAsJsonObject("error")
+                                }.getOrNull()
+                                throw httpFailure(it.code, error)
+                            }
                             val source = it.body.source()
-                            if (source.request(256 * 1024L + 1)) throw AIException(AIError.ProviderUnavailable)
+                            if (source.request(256 * 1024L + 1)) throw providerError(ProviderProblem.Response)
                             JsonParser.parseString(source.readUtf8()).asJsonObject
                         }
                     }
                     result.fold(continuation::resume) {
-                        continuation.resumeWithException(it as? AIException ?: AIException(AIError.ProviderUnavailable))
+                        continuation.resumeWithException(it as? AIException ?: providerError(ProviderProblem.Response))
                     }
                 }
             })

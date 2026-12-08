@@ -1,5 +1,8 @@
 # Alterações do JARVIS
 
+- O Gemini agora tem um teste de conexão e diagnóstico da última chamada em Configurações. Pedidos com funções sem argumentos usam o formato recomendado pela API.
+- A ativação por voz permite cadastrar “Hello, Jarvis” ou “Olá, Jarvis”. Os testes de reconhecimento e abertura do Android ajudam a identificar onde a ativação parou.
+
 - Em **Configurações → Inteligência artificial**, escolha Gemini, Llama local, comandos locais ou OpenAI opcional. O Gemini pode interpretar pedidos do Chat e da voz e solicitar mais de uma ação por interação.
 - Foram adicionadas cotações de dólar, euro e criptomoedas, além da previsão de três dias. As consultas públicas mostram a fonte e a data ou o horário disponível.
 

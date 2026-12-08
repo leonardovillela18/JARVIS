@@ -36,17 +36,75 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal enum class WakeState { Off, Training, Active, Failed }
+internal enum class WakeChoice(val label: Int) {
+    Portuguese(R.string.wake_portuguese),
+    English(R.string.wake_english),
+}
+
+internal enum class WakeDiagnostic(val label: Int) {
+    Testing(R.string.wake_verify_wait),
+    Matched(R.string.wake_verify_match),
+    NoMatch(R.string.wake_verify_miss),
+    Microphone(R.string.wake_mic_error),
+    Notification(R.string.wake_notification_error),
+    Service(R.string.wake_service_error),
+    Launching(R.string.wake_launching),
+    Opened(R.string.wake_opened),
+    LaunchFailed(R.string.wake_launch_error),
+}
 
 internal class AssistantVoice {
     private val mutableState = MutableStateFlow(WakeState.Off)
     val state = mutableState.asStateFlow()
+    private val mutableReady = MutableStateFlow(false)
+    val ready = mutableReady.asStateFlow()
+    private val mutableSamples = MutableStateFlow(0)
+    val samples = mutableSamples.asStateFlow()
+    private val mutableChoice = MutableStateFlow(WakeChoice.Portuguese)
+    val choice = mutableChoice.asStateFlow()
+    private val mutableDiagnostic = MutableStateFlow<WakeDiagnostic?>(null)
+    val diagnostic = mutableDiagnostic.asStateFlow()
     private val mutableActivityVisible = MutableStateFlow(false)
     val activityVisible = mutableActivityVisible.asStateFlow()
     private var visibleActivities = 0
-    var service: JarvisAssistantService? = null
+    private var service: JarvisAssistantService? = null
     var profile: WakePhrase? = null
         private set
     private var ticket: Pair<String, Long>? = null
+
+    fun bind(value: JarvisAssistantService) {
+        service = value
+        mutableReady.value = true
+    }
+
+    fun unbind(value: JarvisAssistantService): Boolean {
+        if (service !== value) return false
+        service = null
+        mutableReady.value = false
+        stop()
+        return true
+    }
+
+    fun select(choice: WakeChoice) {
+        if (state.value == WakeState.Off || state.value == WakeState.Failed) mutableChoice.value = choice
+    }
+
+    fun report(value: WakeDiagnostic?) {
+        mutableDiagnostic.value = value
+    }
+
+    fun showAssistant(): Boolean {
+        if (diagnostic.value == WakeDiagnostic.Launching) return false
+        val active = service ?: run { report(WakeDiagnostic.Service); return false }
+        report(WakeDiagnostic.Launching)
+        return try {
+            active.showSession(Bundle(), 0)
+            true
+        } catch (_: RuntimeException) {
+            report(WakeDiagnostic.LaunchFailed)
+            false
+        }
+    }
 
     fun activityVisibility(visible: Boolean) {
         visibleActivities = (visibleActivities + if (visible) 1 else -1).coerceAtLeast(0)
@@ -61,16 +119,21 @@ internal class AssistantVoice {
         val pending = ticket ?: return false
         if (value != pending.first) return false
         ticket = null
-        return SystemClock.elapsedRealtime() <= pending.second
+        val fresh = SystemClock.elapsedRealtime() <= pending.second
+        report(if (fresh) WakeDiagnostic.Opened else WakeDiagnostic.LaunchFailed)
+        return fresh
     }
 
     suspend fun train(): Boolean {
         mutableState.value = WakeState.Training
+        mutableSamples.value = 0
+        report(null)
         val examples = mutableListOf<List<FloatArray>>()
         try {
-            val completed = withTimeoutOrNull(18_000) {
+            val completed = withTimeoutOrNull(25_000) {
                 listenForWakeSamples { sample ->
                     examples.add(sample)
+                    mutableSamples.value = examples.size
                     examples.size == WakePhrase.EXAMPLE_COUNT
                 }
                 true
@@ -84,9 +147,24 @@ internal class AssistantVoice {
 
     fun active() { mutableState.value = WakeState.Active }
 
-    fun stop(failed: Boolean = false) {
+    suspend fun verifyPhrase() {
+        val current = profile ?: return
+        report(WakeDiagnostic.Testing)
+        try {
+            val matched = withTimeoutOrNull(10_000) {
+                listenForWakeSamples(current::matches)
+                true
+            } == true
+            report(if (matched) WakeDiagnostic.Matched else WakeDiagnostic.NoMatch)
+        } finally {
+            if (diagnostic.value == WakeDiagnostic.Testing) report(null)
+        }
+    }
+
+    fun stop(failed: Boolean = false, reason: WakeDiagnostic? = null) {
         profile = null
         ticket = null
+        report(reason)
         mutableState.value = if (failed) WakeState.Failed else WakeState.Off
     }
 
@@ -105,7 +183,7 @@ class JarvisAssistantService : VoiceInteractionService() {
     override fun onReady() {
         super.onReady()
         setDisabledShowContext(VoiceInteractionSession.SHOW_WITH_ASSIST or VoiceInteractionSession.SHOW_WITH_SCREENSHOT)
-        voice.service = this
+        voice.bind(this)
     }
 
     override fun onShutdown() {
@@ -119,10 +197,13 @@ class JarvisAssistantService : VoiceInteractionService() {
     }
 
     private fun unregisterAssistant() {
-        if (voice.service !== this) return
-        voice.service = null
-        voice.stop()
+        if (!voice.unbind(this)) return
         stopService(Intent(this, JarvisWakeService::class.java))
+    }
+
+    override fun onShowSessionFailed(args: Bundle) {
+        super.onShowSessionFailed(args)
+        voice.report(WakeDiagnostic.LaunchFailed)
     }
 }
 
@@ -138,9 +219,8 @@ class JarvisSessionService : VoiceInteractionSessionService() {
                         startAssistantActivity(Intent(this@JarvisSessionService, MainActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                             .putExtra(AssistantVoice.EXTRA_TICKET, voice.issueTicket()))
-                    } catch (_: SecurityException) {
-                        voice.stop(failed = true)
-                        stopService(Intent(this@JarvisSessionService, JarvisWakeService::class.java))
+                    } catch (_: RuntimeException) {
+                        voice.report(WakeDiagnostic.LaunchFailed)
                     }
                 }
                 hide()
@@ -155,7 +235,7 @@ class JarvisWakeService : Service() {
     private val unlocked = MutableStateFlow(false)
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            unlocked.value = screenAvailable()
+            unlocked.value = intent.action != Intent.ACTION_SCREEN_OFF && screenAvailable()
         }
     }
     private var receiverRegistered = false
@@ -186,13 +266,13 @@ class JarvisWakeService : Service() {
             if (!manager.areNotificationsEnabled() ||
                 manager.getNotificationChannel(CHANNEL).importance == NotificationManager.IMPORTANCE_NONE
             ) {
-                voice.stop(failed = true)
+                voice.stop(failed = true, reason = WakeDiagnostic.Notification)
                 stopSelf()
                 return START_NOT_STICKY
             }
             startForeground(NOTIFICATION, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } catch (_: SecurityException) {
-            voice.stop(failed = true)
+            voice.stop(failed = true, reason = WakeDiagnostic.Microphone)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -216,12 +296,17 @@ class JarvisWakeService : Service() {
             while (screenAvailable() && AssistantVoice.selected(this)) {
                 val phrase = voice.profile ?: return
                 listenForWakeSamples(phrase::matches)
-                if (screenAvailable() && !voice.activityVisible.value) voice.service?.showSession(Bundle(), 0)
+                if (screenAvailable() && !voice.activityVisible.value && voice.showAssistant()) {
+                    scope.launch {
+                        delay(8_000)
+                        if (voice.diagnostic.value == WakeDiagnostic.Launching) voice.report(WakeDiagnostic.LaunchFailed)
+                    }
+                }
                 delay(1_800)
             }
         } catch (error: RuntimeException) {
             if (error is kotlinx.coroutines.CancellationException) throw error
-            voice.stop(failed = true)
+            voice.stop(failed = true, reason = WakeDiagnostic.Microphone)
             stopSelf()
         }
     }
@@ -231,10 +316,13 @@ class JarvisWakeService : Service() {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.wake_title), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, 0, Intent(this, JarvisWakeService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle(getString(R.string.wake_active))
             .setContentText(getString(R.string.wake_notice))
+            .setContentIntent(open)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.wake_stop), stop).build())
             .build()

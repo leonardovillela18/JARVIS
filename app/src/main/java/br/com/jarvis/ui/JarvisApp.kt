@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,12 +79,20 @@ internal fun JarvisApp(
     devices: @Composable () -> Unit,
     internet: @Composable () -> Unit,
     providers: @Composable () -> Unit,
+    assistantInvocation: String?,
     updates: @Composable () -> Unit,
     assistant: @Composable () -> Unit,
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.Home) }
     var animate by rememberSaveable { mutableStateOf(true) }
     var preview by rememberSaveable { mutableStateOf(CoreState.Idle) }
+    var lastAssistantInvocation by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(assistantInvocation) {
+        if (assistantInvocation != null && assistantInvocation != lastAssistantInvocation) {
+            lastAssistantInvocation = assistantInvocation
+            destination = Destination.Home
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Abyss)) {
         val expanded = maxWidth >= 840.dp

@@ -64,7 +64,8 @@ class AgentOrchestrator(
                 val notice = when (error.reason) {
                     AIError.ProviderQuota -> "A cota do Gemini foi atingida, senhor."
                     AIError.ProviderAuthentication -> "O Gemini recusou a chave ou a permissão do projeto."
-                    AIError.ProviderUnavailable, AIError.Timeout -> "O Gemini está indisponível, senhor."
+                    AIError.ProviderUnavailable, AIError.Timeout -> "O Gemini não conseguiu responder, senhor. " +
+                        "Veja o diagnóstico em Configurações → Inteligência artificial."
                     else -> throw error
                 }
                 val fallback = when (local) {

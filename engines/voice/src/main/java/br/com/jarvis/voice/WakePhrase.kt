@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -52,15 +53,22 @@ suspend fun listenForWakeSamples(accept: (List<FloatArray>) -> Boolean): Unit = 
     val segment = mutableListOf<FloatArray>()
     var quiet = 0
     var noise = 75.0
+    var filled = 0
     try {
         check(recorder.state == AudioRecord.STATE_INITIALIZED)
         recorder.startRecording()
         check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
         while (true) {
             currentCoroutineContext().ensureActive()
-            val count = recorder.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
-            check(count > 0)
-            if (count != frameSize) continue
+            val count = recorder.read(frame, filled, frameSize - filled, AudioRecord.READ_BLOCKING)
+            check(count >= 0)
+            if (count == 0) {
+                delay(10)
+                continue
+            }
+            filled += count
+            if (filled < frameSize) continue
+            filled = 0
             val level = sqrt(frame.sumOf { it.toDouble() * it } / frameSize)
             val voiced = level > (noise * 2.8).coerceAtLeast(115.0)
             if (!voiced && segment.isEmpty()) noise = noise * .97 + level * .03
@@ -68,9 +76,9 @@ suspend fun listenForWakeSamples(accept: (List<FloatArray>) -> Boolean): Unit = 
                 segment.add(features(frame))
                 quiet = if (voiced) 0 else quiet + 1
             }
-            if (quiet == 12 || segment.size >= 135) {
+            if (quiet == 17 || segment.size >= 150) {
                 val length = segment.size - quiet
-                if (quiet == 12 && length in 25..120 && accept(segment.take(length))) break
+                if (quiet == 17 && length in 18..130 && accept(segment.take(length))) break
                 segment.clear()
                 quiet = 0
             }

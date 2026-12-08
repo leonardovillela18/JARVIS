@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -27,6 +28,8 @@ class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
     val selected = mutableSelected.asStateFlow()
     private val mutableUsage = MutableStateFlow<Map<AIProvider, ProviderUsage>>(emptyMap())
     val usage = mutableUsage.asStateFlow()
+    private val mutableGeminiDiagnostic = MutableStateFlow<ProviderDiagnostic?>(null)
+    val geminiDiagnostic = mutableGeminiDiagnostic.asStateFlow()
     private val mutableTechnicalHistory = MutableStateFlow(true)
     val technicalHistory = mutableTechnicalHistory.asStateFlow()
     private val transport = OfficialAITransport()
@@ -59,6 +62,7 @@ class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
             return@withLock false
         }
         cloud = next
+        mutableGeminiDiagnostic.value = null
         mutableSelected.value = provider
         true
     }
@@ -76,7 +80,22 @@ class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
             cloud?.shareHistory == true)
     }
 
-    override fun generate(request: ChatRequest) = flow<GenerationEvent> {
+    suspend fun testGemini() {
+        if (options().provider != AIProvider.Gemini) return
+        mutableGeminiDiagnostic.value = ProviderDiagnostic.Testing
+        try {
+            generate(ChatRequest("diagnostic", "Responda apenas: conexão funcionando.",
+                provider = AIProvider.Gemini, allowFunctions = false), diagnosticOnly = true).collect()
+        } catch (_: AIException) {
+            // generate stores the structured diagnostic; nothing from the server is shown verbatim.
+        } finally {
+            if (mutableGeminiDiagnostic.value == ProviderDiagnostic.Testing) mutableGeminiDiagnostic.value = null
+        }
+    }
+
+    override fun generate(request: ChatRequest) = generate(request, diagnosticOnly = false)
+
+    private fun generate(request: ChatRequest, diagnosticOnly: Boolean) = flow<GenerationEvent> {
         if (request.provider == AIProvider.Llama) {
             emitAll(local.generate(request))
             return@flow
@@ -84,15 +103,15 @@ class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
         val session = lock.withLock { cloud }?.takeIf { it.provider == request.provider }
             ?: throw AIException(AIError.ProviderAuthentication)
         val cloudRequest = request.copy(
-            history = if (session.shareHistory) request.history.filter { it.carryContext }.takeLast(6) else emptyList(),
-            memoryContext = request.memoryContext.takeIf { session.shareMemory },
+            history = if (session.shareHistory && !diagnosticOnly) request.history.filter { it.carryContext }.takeLast(6) else emptyList(),
+            memoryContext = request.memoryContext.takeIf { session.shareMemory && !diagnosticOnly },
         )
         val provider = when (request.provider) {
             AIProvider.Gemini -> GeminiAIProvider
             AIProvider.OpenAI -> OpenAIProvider
             AIProvider.Llama, AIProvider.Offline -> throw AIException(AIError.ModelMissing)
         }
-        emitAll(provider.generate(cloudRequest, session.key, transport) { delta ->
+        val generated = provider.generate(cloudRequest, session.key, transport) { delta ->
             mutableUsage.update { previous ->
                 val total = previous[request.provider] ?: ProviderUsage()
                 previous + (request.provider to ProviderUsage(
@@ -100,7 +119,14 @@ class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
                     total.outputTokens + delta.outputTokens,
                 ))
             }
-        })
+        }
+        try {
+            emitAll(generated)
+            if (request.provider == AIProvider.Gemini) mutableGeminiDiagnostic.value = ProviderDiagnostic.Success
+        } catch (error: AIException) {
+            if (request.provider == AIProvider.Gemini) mutableGeminiDiagnostic.value = error.diagnostic()
+            throw error
+        }
     }
 }
 

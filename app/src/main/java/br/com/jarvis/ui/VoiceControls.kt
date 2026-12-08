@@ -21,6 +21,8 @@ import br.com.jarvis.R
 import br.com.jarvis.VoicePhase
 import br.com.jarvis.VoiceState
 import br.com.jarvis.WakeState
+import br.com.jarvis.WakeChoice
+import br.com.jarvis.WakeDiagnostic
 import br.com.jarvis.speech.SpeechFailure
 import br.com.jarvis.tool.AgentPhase
 import br.com.jarvis.voice.OfflineRecognition
@@ -70,26 +72,57 @@ internal fun SpeechStatus(state: VoiceState) {
 @Composable
 internal fun AssistantSettings(
     selected: Boolean,
+    ready: Boolean,
     state: WakeState,
+    samples: Int,
+    phrase: WakeChoice,
+    diagnosis: WakeDiagnostic?,
     busy: Boolean,
     settingsUnavailable: Boolean,
     onSelect: () -> Unit,
+    onPhrase: (WakeChoice) -> Unit,
     onTrain: () -> Unit,
     onStop: () -> Unit,
+    onVerifyPhrase: () -> Unit,
+    onVerifyLaunch: () -> Unit,
 ) {
     JarvisPanel {
         Text(stringResource(R.string.wake_title), style = MaterialTheme.typography.titleMedium)
         if (selected) {
             Text(stringResource(R.string.wake_selected))
+            val phraseText = stringResource(phrase.label)
+            if (!ready) Text(stringResource(R.string.wake_service_error), color = Steel)
             when (state) {
-                WakeState.Training, WakeState.Active -> {
-                    Text(stringResource(if (state == WakeState.Training) R.string.wake_training else R.string.wake_active))
+                WakeState.Training -> {
+                    Text(stringResource(R.string.wake_training_count, phraseText, samples))
+                    TextButton(onClick = onStop) { Text(stringResource(R.string.wake_stop)) }
+                }
+                WakeState.Active -> {
+                    Text(stringResource(R.string.wake_active_phrase, phraseText))
+                    Text(stringResource(R.string.wake_expected_background), color = Steel)
+                    TextButton(onClick = onVerifyPhrase, enabled = !busy && ready && diagnosis != WakeDiagnostic.Testing) {
+                        Text(stringResource(R.string.wake_verify))
+                    }
                     TextButton(onClick = onStop) { Text(stringResource(R.string.wake_stop)) }
                 }
                 WakeState.Off, WakeState.Failed -> {
                     Text(stringResource(if (state == WakeState.Failed) R.string.wake_failed else R.string.wake_consent), color = Steel)
-                    TextButton(onClick = onTrain, enabled = !busy) { Text(stringResource(R.string.wake_train)) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WakeChoice.entries.forEach { option ->
+                            FilterChip(selected = option == phrase, onClick = { onPhrase(option) },
+                                label = { Text(stringResource(option.label)) })
+                        }
+                    }
+                    TextButton(onClick = onTrain, enabled = !busy && ready) {
+                        Text(stringResource(R.string.wake_train_phrase, phraseText))
+                    }
                 }
+            }
+            diagnosis?.let { Text(stringResource(it.label), color = Steel) }
+            TextButton(onClick = onVerifyLaunch,
+                enabled = !busy && ready && state != WakeState.Training && diagnosis != WakeDiagnostic.Testing &&
+                    diagnosis != WakeDiagnostic.Launching) {
+                Text(stringResource(R.string.wake_test_launch))
             }
         } else {
             Text(stringResource(R.string.wake_settings_path), color = Steel)

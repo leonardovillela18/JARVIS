@@ -16,9 +16,11 @@
 ## Ativação “Olá, Jarvis”
 
 1. Em **Configurações → Ativação por voz**, toque em **Definir JARVIS como assistente padrão** no Android 12 ou posterior. No Galaxy, abra **App de assistente digital** na tela de aplicativos padrão, escolha **JARVIS** e volte ao app.
-2. Toque em **Cadastrar e ativar “Olá, Jarvis”**, conceda microfone e notificações e repita a frase três vezes com pausas em um local silencioso. O detector compara exemplos acústicos e a precisão varia com ambiente, distância e pronúncia.
+2. Escolha **Olá, Jarvis** ou **Hello, Jarvis**, toque em **Cadastrar e ativar**, conceda microfone e notificações e repita a frase selecionada três vezes com pausas em um local silencioso. O contador mostra quantas amostras foram capturadas. O detector compara exemplos acústicos e a precisão varia com ambiente, distância e pronúncia.
 3. Volte à tela inicial do Android com o telefone desbloqueado, diga a frase sozinha e aguarde o núcleo começar a escutar antes de falar o comando. O botão **Parar escuta** fica nas Configurações do JARVIS e na notificação.
 4. O detector roda localmente e pausa quando a Activity está visível ou o aparelho está bloqueado. Os exemplos acústicos ficam só em memória. Após parar a escuta, reiniciar o aparelho ou perder o processo, é preciso cadastrar novamente. A frase aciona uma sessão normal, sujeita às mesmas permissões e confirmações de comandos.
+
+Use **Testar reconhecimento da frase aqui** para verificar a captura sem sair do app. **Testar abertura pelo Android** verifica a sessão de assistente sem depender da frase. Se a abertura automática falhar com a escuta ativa, a notificação oferece acesso direto ao app.
 
 **Voz robótica.** Em **Configurações → Voz do JARVIS**, ative a opção para aplicar um efeito digital à voz local pt-BR. A voz original precisa estar instalada no Android. Para testar a diferença, diga “consulte a bateria” com a opção desligada e depois ligada.
 

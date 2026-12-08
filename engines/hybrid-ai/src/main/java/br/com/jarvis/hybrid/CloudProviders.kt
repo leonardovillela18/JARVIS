@@ -28,9 +28,9 @@ internal abstract class CloudProvider(private val endpoint: String) {
             count(usage(response))
             decode(response)
         } catch (failure: RuntimeException) {
-            throw AIException(AIError.ProviderUnavailable)
+            throw providerError(ProviderProblem.Response)
         }
-        if (reply.text.isBlank()) throw AIException(AIError.ProviderUnavailable)
+        if (reply.text.isBlank()) throw providerError(emptyResponseProblem(response))
         emit(GenerationEvent.Text(reply.text))
         emit(GenerationEvent.Completed(
             GenerationMetrics(0, null, (System.nanoTime() - started) / 1_000_000,
@@ -38,6 +38,8 @@ internal abstract class CloudProvider(private val endpoint: String) {
             nativeReply = reply.nativeReply,
         ))
     }
+
+    protected open fun emptyResponseProblem(response: JsonObject) = ProviderProblem.Response
 }
 
 internal data class CloudReply(val text: String, val nativeReply: String? = null)
@@ -63,8 +65,9 @@ internal object GeminiAIProvider : CloudProvider(
                     "id" to call.string("id"), "response" to parseObject(result)))
             })
         }
-        val declarations = request.functions.map {
-            json("name" to it.name, "description" to it.description, "parametersJsonSchema" to it.schema())
+        val declarations = request.functions.map { function ->
+            json("name" to function.name, "description" to function.description,
+                "parametersJsonSchema" to function.takeIf { it.parameters.isNotEmpty() }?.schema())
         }
         return json(
             "contents" to contents,
@@ -72,8 +75,8 @@ internal object GeminiAIProvider : CloudProvider(
             "tools" to declarations.takeIf { it.isNotEmpty() }?.let { listOf(json("functionDeclarations" to it)) },
             "toolConfig" to if (!request.allowFunctions && declarations.isNotEmpty())
                 json("functionCallingConfig" to json("mode" to "NONE")) else null,
-            "generationConfig" to json("maxOutputTokens" to request.maxNewTokens.coerceAtLeast(256),
-                "temperature" to request.temperature),
+            "generationConfig" to json("maxOutputTokens" to request.maxNewTokens.coerceAtLeast(512),
+                "thinkingConfig" to json("thinkingLevel" to "MINIMAL")),
         )
     }
 
@@ -94,6 +97,16 @@ internal object GeminiAIProvider : CloudProvider(
     override fun usage(response: JsonObject) = response.obj("usageMetadata").let {
         ProviderUsage(inputTokens = it.tokens("promptTokenCount"), outputTokens =
             it.tokens("candidatesTokenCount") + it.tokens("thoughtsTokenCount"))
+    }
+
+    override fun emptyResponseProblem(response: JsonObject): ProviderProblem {
+        val finish = response.first("candidates")?.string("finishReason")
+        return when {
+            finish == "MAX_TOKENS" -> ProviderProblem.OutputLimit
+            finish in setOf("SAFETY", "RECITATION", "PROHIBITED_CONTENT", "SPII") ||
+                !response.obj("promptFeedback")?.string("blockReason").isNullOrBlank() -> ProviderProblem.Blocked
+            else -> ProviderProblem.Response
+        }
     }
 }
 

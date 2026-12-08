@@ -1,5 +1,11 @@
 # Progresso
 
+## Diagnóstico do Gemini e da ativação por voz
+
+- O adaptador Gemini omite a declaração de parâmetros das funções sem argumentos. Configurações mostra o diagnóstico seguro da última chamada e oferece um teste independente de histórico, memórias e ferramentas.
+- A ativação mostra o progresso do cadastro de “Olá, Jarvis” ou “Hello, Jarvis”, aceita leituras parciais do microfone e oferece testes separados para reconhecimento e abertura pela sessão do Android. A notificação também permite abrir o app.
+- O Wrapper concluiu `testDebugUnitTest :app:assembleDebug` com 74 testes aprovados, zero falhas e zero ignorados após ajustar a assinatura do callback de erro do Android. O ADB não listou aparelhos e a sondagem sem chave recebeu HTTP 403. As causas no Galaxy e na conta Gemini ainda dependem dos novos diagnósticos em uso real.
+
 ## IA híbrida e ferramentas do Gemini
 
 - O módulo `hybrid-ai` integra Gemini, Llama e OpenAI opcional. O orquestrador prioriza Gemini quando ativo, mantém pedidos privados reconhecidos no aparelho e usa alternativas locais em falhas que antecedem a execução. Registra resultados reais, limita e deduplica chamadas e envia as partes e IDs exigidos pelo protocolo oficial.

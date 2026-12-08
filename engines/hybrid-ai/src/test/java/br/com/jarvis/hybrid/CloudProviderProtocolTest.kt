@@ -12,6 +12,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CloudProviderProtocolTest {
+    @Test fun geminiOmitsSchemasForNoArgumentToolsAndKeepsSchemasForParameterizedTools() {
+        val body = GeminiAIProvider.payload(ChatRequest("local", "Teste", provider = AIProvider.Gemini,
+            functions = listOf(AIFunction("bateria", "Consulta sem argumento", emptyMap()),
+                AIFunction("clima", "Consulta por cidade", mapOf("cidade" to br.com.jarvis.ai.FunctionParameter("string", "Cidade"))))))
+        val declarations = body.getAsJsonArray("tools")[0].asJsonObject.getAsJsonArray("functionDeclarations")
+        assertFalse(declarations[0].asJsonObject.has("parametersJsonSchema"))
+        assertTrue(declarations[1].asJsonObject.has("parametersJsonSchema"))
+        assertEquals("MINIMAL", body.getAsJsonObject("generationConfig").getAsJsonObject("thinkingConfig").get("thinkingLevel").asString)
+    }
+
+    @Test fun reportsCredentialRejectionEvenWhenGoogleUsesHttp400() {
+        val response = json("""{"status":"INVALID_ARGUMENT","message":"private server text","details":[{"reason":"API_KEY_INVALID"}]}""")
+        val diagnosis = httpFailure(400, response).diagnostic()
+        assertEquals(ProviderProblem.Credential, diagnosis.problem)
+        assertEquals(400, diagnosis.httpStatus)
+        assertFalse(diagnosis.toString().contains("private server text"))
+        assertEquals(ProviderProblem.Request, httpFailure(400, null).diagnostic().problem)
+        assertEquals(ProviderProblem.Model, httpFailure(404, null).diagnostic().problem)
+        assertEquals(ProviderProblem.Quota, httpFailure(429, null).diagnostic().problem)
+    }
+
     @Test fun geminiResendsOrderedSignedPartsAndResultsWithOriginalIds() {
         val modelReply = """{"role":"model","parts":[
             {"functionCall":{"name":"primeira","id":"fc1","args":{}},"thoughtSignature":"opaque"},

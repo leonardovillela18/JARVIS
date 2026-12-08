@@ -9,6 +9,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +27,8 @@ import br.com.jarvis.R
 import br.com.jarvis.ai.AIProvider
 import br.com.jarvis.ai.ProviderUsage
 import br.com.jarvis.hybrid.HybridAIEngine
+import br.com.jarvis.hybrid.ProviderDiagnostic
+import br.com.jarvis.hybrid.ProviderProblem
 import kotlinx.coroutines.launch
 
 @Composable
@@ -33,6 +36,7 @@ internal fun AIProviderSettings(engine: HybridAIEngine, busy: Boolean) {
     val active by engine.selected.collectAsStateWithLifecycle()
     val usage by engine.usage.collectAsStateWithLifecycle()
     val technicalHistory by engine.technicalHistory.collectAsStateWithLifecycle()
+    val diagnostic by engine.geminiDiagnostic.collectAsStateWithLifecycle()
     var selection by remember(active) { mutableStateOf(active) }
     var key by remember(selection) { mutableStateOf("") }
     var history by remember(selection) { mutableStateOf(false) }
@@ -43,7 +47,7 @@ internal fun AIProviderSettings(engine: HybridAIEngine, busy: Boolean) {
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val cloud = selection == AIProvider.Gemini || selection == AIProvider.OpenAI
-    val enabled = !busy && !saving
+    val enabled = !busy && !saving && diagnostic != ProviderDiagnostic.Testing
     LaunchedEffect(engine, active, selection) {
         val saved = engine.options()
         if (selection == saved.provider) {
@@ -86,6 +90,12 @@ internal fun AIProviderSettings(engine: HybridAIEngine, busy: Boolean) {
             val totals = usage[selection] ?: ProviderUsage()
             Text(stringResource(R.string.ai_provider_usage, totals.requests, totals.inputTokens, totals.outputTokens),
                 color = Steel, style = MaterialTheme.typography.bodySmall)
+            if (selection == AIProvider.Gemini && active == AIProvider.Gemini) {
+                TextButton(onClick = { scope.launch { engine.testGemini() } }, enabled = enabled) {
+                    Text(stringResource(R.string.ai_gemini_test))
+                }
+                GeminiDiagnostic(diagnostic)
+            }
         } else {
             Text(stringResource(R.string.ai_local_removes_key), color = Steel)
         }
@@ -109,6 +119,38 @@ internal fun AIProviderSettings(engine: HybridAIEngine, busy: Boolean) {
             label = { Text(stringResource(R.string.ai_technical_history)) })
     }
 }
+
+@Composable
+private fun GeminiDiagnostic(diagnostic: ProviderDiagnostic?) {
+    when (diagnostic) {
+        null -> Unit
+        ProviderDiagnostic.Testing -> Text(stringResource(R.string.ai_gemini_testing))
+        ProviderDiagnostic.Success -> Text(stringResource(R.string.ai_gemini_connected), color = MaterialTheme.colorScheme.primary)
+        is ProviderDiagnostic.Failure -> {
+            val label = stringResource(diagnostic.problem.label)
+            val status = diagnostic.httpStatus
+            Text(if (status == null) label else stringResource(R.string.ai_gemini_http, status, label),
+                color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+private val ProviderProblem.label: Int
+    get() = when (this) {
+        ProviderProblem.Connection -> R.string.ai_gemini_network
+        ProviderProblem.Dns -> R.string.ai_gemini_dns
+        ProviderProblem.Tls -> R.string.ai_gemini_tls
+        ProviderProblem.Timeout -> R.string.ai_gemini_timeout
+        ProviderProblem.Credential -> R.string.ai_provider_auth
+        ProviderProblem.Quota -> R.string.ai_provider_quota
+        ProviderProblem.Request -> R.string.ai_gemini_invalid_request
+        ProviderProblem.Model -> R.string.ai_gemini_model_unavailable
+        ProviderProblem.Region -> R.string.ai_gemini_precondition
+        ProviderProblem.Unavailable -> R.string.ai_provider_unavailable
+        ProviderProblem.OutputLimit -> R.string.ai_gemini_output_limit
+        ProviderProblem.Blocked -> R.string.ai_gemini_blocked
+        ProviderProblem.Response -> R.string.ai_gemini_response
+    }
 
 private val AIProvider.label: Int
     get() = when (this) {
