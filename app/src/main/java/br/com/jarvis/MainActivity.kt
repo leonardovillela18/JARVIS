@@ -165,11 +165,12 @@ class MainActivity : ComponentActivity() {
         val intent = intent ?: return
         val ticket = intent.getStringExtra(AssistantVoice.EXTRA_TICKET)
         intent.removeExtra(AssistantVoice.EXTRA_TICKET)
-        if (assistantVoice.consumeTicket(ticket) && AssistantVoice.selected(this) &&
+        val navigateHome = assistantVoice.consumeTicket(ticket) ?: return
+        if (AssistantVoice.selected(this) &&
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
         ) {
             assistantInvocation = ticket
-            startVoice()
+            if (navigateHome) chat.navigateHomeByVoice() else startVoice()
         }
     }
 

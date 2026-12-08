@@ -191,6 +191,13 @@ class ChatViewModel(
         }
     }
 
+    fun navigateHomeByVoice() {
+        if (state.value.busy) return
+        generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            speakResponse(runTurn("Me leve para casa", clearDraft = false))
+        }
+    }
+
     fun startVoice() {
         val previous = state.value
         if (previous.busy) return

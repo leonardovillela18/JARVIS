@@ -1,9 +1,15 @@
 # Progresso
 
+## Cadastro por voz e rota para casa
+
+- Ajuste na captura local permite detectar trechos mais baixos e pausas mais longas. O treinamento informa se faltaram amostras ou se elas ficaram inconsistentes.
+- O comando “me leve para casa” usa o endereço da memória local `casa` no Google Maps. Após abrir o Maps por voz, a ativação ligada pode reconhecer esse comando em um turno local de até 15 segundos.
+- O Wrapper concluiu `testDebugUnitTest :app:assembleDebug` com 75 testes aprovados, sem falhas ou ignorados. O teste novo cobre a interpretação do comando e a preservação de acentos no endereço. O ADB não listou o Galaxy nesta etapa. O cadastro com voz real, a abertura em segundo plano e o turno no Maps precisam de validação no aparelho.
+
 ## Gemini 3.5 Flash-Lite
 
 - O teste autenticado no Windows devolveu HTTP 503 em duas tentativas com o Gemini 3.1 Flash-Lite. O mesmo teste no Gemini 3.5 Flash-Lite devolveu HTTP 200 e texto. A versão do app passou a usar o modelo que respondeu, com a seleção e credencial já salvas no Android.
-- O Wrapper concluiu `testDebugUnitTest :app:assembleDebug`. O teste autenticado verificou geração de texto pela API oficial. O Galaxy não apareceu no ADB, portanto a instalação e o teste no aparelho ficaram pendentes.
+- O Wrapper concluiu `testDebugUnitTest :app:assembleDebug`. O teste autenticado verificou geração de texto pela API oficial. A versão 0.1.1013 foi instalada no Galaxy via ADB. Após timeouts iniciais, o chat respondeu à pergunta de teste e Configurações confirmou a conexão com o Gemini.
 
 ## Diagnóstico do Gemini e da ativação por voz
 

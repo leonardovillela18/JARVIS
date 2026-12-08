@@ -19,6 +19,9 @@ import android.os.SystemClock
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
+import br.com.jarvis.tool.isHomeNavigationCommand
+import br.com.jarvis.voice.RecognitionRoute
+import br.com.jarvis.voice.VoiceException
 import br.com.jarvis.voice.WakePhrase
 import br.com.jarvis.voice.listenForWakeSamples
 import java.util.UUID
@@ -45,6 +48,8 @@ internal enum class WakeDiagnostic(val label: Int) {
     Testing(R.string.wake_verify_wait),
     Matched(R.string.wake_verify_match),
     NoMatch(R.string.wake_verify_miss),
+    NoSamples(R.string.wake_no_samples),
+    Inconsistent(R.string.wake_inconsistent),
     Microphone(R.string.wake_mic_error),
     Notification(R.string.wake_notification_error),
     Service(R.string.wake_service_error),
@@ -70,7 +75,9 @@ internal class AssistantVoice {
     private var service: JarvisAssistantService? = null
     var profile: WakePhrase? = null
         private set
-    private var ticket: Pair<String, Long>? = null
+    private data class Ticket(val token: String, val expiry: Long, val navigateHome: Boolean)
+    private var ticket: Ticket? = null
+    private var mapsFollowUpUntil = 0L
 
     fun bind(value: JarvisAssistantService) {
         service = value
@@ -93,12 +100,12 @@ internal class AssistantVoice {
         mutableDiagnostic.value = value
     }
 
-    fun showAssistant(): Boolean {
+    fun showAssistant(navigateHome: Boolean = false): Boolean {
         if (diagnostic.value == WakeDiagnostic.Launching) return false
         val active = service ?: run { report(WakeDiagnostic.Service); return false }
         report(WakeDiagnostic.Launching)
         return try {
-            active.showSession(Bundle(), 0)
+            active.showSession(Bundle().apply { putBoolean(EXTRA_NAVIGATE_HOME, navigateHome) }, 0)
             true
         } catch (_: RuntimeException) {
             report(WakeDiagnostic.LaunchFailed)
@@ -111,17 +118,25 @@ internal class AssistantVoice {
         mutableActivityVisible.value = visibleActivities > 0
     }
 
-    fun issueTicket(): String = UUID.randomUUID().toString().also {
-        ticket = it to (SystemClock.elapsedRealtime() + 8_000)
+    fun offerMapsFollowUp() {
+        if (state.value == WakeState.Active) mapsFollowUpUntil = SystemClock.elapsedRealtime() + 15_000
     }
 
-    fun consumeTicket(value: String?): Boolean {
-        val pending = ticket ?: return false
-        if (value != pending.first) return false
+    fun takeMapsFollowUp(): Long = (mapsFollowUpUntil - SystemClock.elapsedRealtime()).coerceAtLeast(0).also {
+        mapsFollowUpUntil = 0L
+    }
+
+    fun issueTicket(navigateHome: Boolean): String = UUID.randomUUID().toString().also {
+        ticket = Ticket(it, SystemClock.elapsedRealtime() + 8_000, navigateHome)
+    }
+
+    fun consumeTicket(value: String?): Boolean? {
+        val pending = ticket ?: return null
+        if (value != pending.token) return null
         ticket = null
-        val fresh = SystemClock.elapsedRealtime() <= pending.second
+        val fresh = SystemClock.elapsedRealtime() <= pending.expiry
         report(if (fresh) WakeDiagnostic.Opened else WakeDiagnostic.LaunchFailed)
-        return fresh
+        return pending.navigateHome.takeIf { fresh }
     }
 
     suspend fun train(): Boolean {
@@ -139,6 +154,7 @@ internal class AssistantVoice {
                 true
             } == true
             profile = if (completed) WakePhrase.enroll(examples) else null
+            if (profile == null) report(if (completed) WakeDiagnostic.Inconsistent else WakeDiagnostic.NoSamples)
             return profile != null
         } finally {
             mutableState.value = if (profile == null) WakeState.Failed else WakeState.Training
@@ -164,12 +180,14 @@ internal class AssistantVoice {
     fun stop(failed: Boolean = false, reason: WakeDiagnostic? = null) {
         profile = null
         ticket = null
+        mapsFollowUpUntil = 0L
         report(reason)
         mutableState.value = if (failed) WakeState.Failed else WakeState.Off
     }
 
     companion object {
         const val EXTRA_TICKET = "br.com.jarvis.assistant.TICKET"
+        const val EXTRA_NAVIGATE_HOME = "br.com.jarvis.assistant.NAVIGATE_HOME"
 
         fun selected(context: Context): Boolean = VoiceInteractionService.isActiveService(
             context, ComponentName(context, JarvisAssistantService::class.java),
@@ -218,7 +236,8 @@ class JarvisSessionService : VoiceInteractionSessionService() {
                     try {
                         startAssistantActivity(Intent(this@JarvisSessionService, MainActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                            .putExtra(AssistantVoice.EXTRA_TICKET, voice.issueTicket()))
+                            .putExtra(AssistantVoice.EXTRA_TICKET,
+                                voice.issueTicket(args?.getBoolean(AssistantVoice.EXTRA_NAVIGATE_HOME) == true)))
                     } catch (_: RuntimeException) {
                         voice.report(WakeDiagnostic.LaunchFailed)
                     }
@@ -293,14 +312,15 @@ class JarvisWakeService : Service() {
 
     private suspend fun listen() {
         try {
+            val followUp = voice.takeMapsFollowUp()
+            if (followUp > 0 && listenForMapsFollowUp(followUp)) {
+                waitForAssistantLaunch()
+            }
             while (screenAvailable() && AssistantVoice.selected(this)) {
                 val phrase = voice.profile ?: return
                 listenForWakeSamples(phrase::matches)
                 if (screenAvailable() && !voice.activityVisible.value && voice.showAssistant()) {
-                    scope.launch {
-                        delay(8_000)
-                        if (voice.diagnostic.value == WakeDiagnostic.Launching) voice.report(WakeDiagnostic.LaunchFailed)
-                    }
+                    waitForAssistantLaunch()
                 }
                 delay(1_800)
             }
@@ -309,6 +329,27 @@ class JarvisWakeService : Service() {
             voice.stop(failed = true, reason = WakeDiagnostic.Microphone)
             stopSelf()
         }
+    }
+
+    private fun waitForAssistantLaunch() {
+        scope.launch {
+            delay(8_000)
+            if (voice.diagnostic.value == WakeDiagnostic.Launching) voice.report(WakeDiagnostic.LaunchFailed)
+        }
+    }
+
+    private suspend fun listenForMapsFollowUp(window: Long): Boolean {
+        val text = withTimeoutOrNull(window) {
+            val engine = (application as JarvisApplication).voiceEngine
+            if (engine.support().route(allowSystem = false) != RecognitionRoute.OnDevice) return@withTimeoutOrNull null
+            try {
+                engine.recognize(RecognitionRoute.OnDevice, {}, {}, {})
+            } catch (_: VoiceException) {
+                null
+            }
+        }
+        return text != null && isHomeNavigationCommand(text) && screenAvailable() &&
+            !voice.activityVisible.value && AssistantVoice.selected(this) && voice.showAssistant(navigateHome = true)
     }
 
     private fun notification(): Notification {

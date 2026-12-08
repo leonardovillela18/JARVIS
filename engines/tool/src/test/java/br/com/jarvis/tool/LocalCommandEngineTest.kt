@@ -14,6 +14,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalCommandEngineTest {
+    @Test fun homeNavigationRecognizesAnExplicitDestinationAndPreservesTheSavedAddress() {
+        val engine = LocalCommandEngine()
+        assertEquals("irParaCasa", engine.call("Jarvis, me levar para “casa”!").name)
+        assertFalse(isHomeNavigationCommand("Não me leve para casa"))
+        assertFalse(isHomeNavigationCommand("Me leve para casa ou para o trabalho"))
+        val saved = engine.call("Salve o endereço de casa como Rua São João, 72")
+        assertEquals("salvarMemoria", saved.name)
+        assertEquals("casa", saved.text("chave"))
+        assertEquals("Rua São João, 72", saved.text("valor"))
+    }
+
     @Test fun explicitAppOpeningSkipsApprovalButAModelProposalStillRequiresIt() = runTest {
         var executions = 0
         val registry = ToolRegistry(listOf(ToolDefinition(

@@ -67,7 +67,7 @@
     <string name="wake_settings_path">No Galaxy, escolha Aplicativos padrão → App de assistente digital → JARVIS. Depois, volte aqui.</string>
     <string name="wake_settings_unavailable">Abra Configurações do Android → Aplicativos → Escolher aplicativos padrão.</string>
     <string name="wake_selected">JARVIS é o assistente padrão.</string>
-    <string name="wake_consent">Ative para usar o microfone em segundo plano com o celular desbloqueado. A frase fica em memória no aparelho até você parar a escuta ou encerrar o processo.</string>
+    <string name="wake_consent">Ative para usar o microfone em segundo plano com o celular desbloqueado. A frase fica em memória até você parar a escuta ou encerrar o processo. Ao abrir o Maps por voz, a escuta local pode receber “me leve para casa” por até 15 segundos.</string>
     <string name="wake_portuguese">Olá, Jarvis</string>
     <string name="wake_english">Hello, Jarvis</string>
     <string name="wake_train_phrase">Cadastrar e ativar “%1$s”</string>
@@ -77,6 +77,8 @@
     <string name="wake_expected_background">Com o aparelho desbloqueado, saia para a tela inicial do Android e diga a frase cadastrada sozinha.</string>
     <string name="wake_verify">Testar reconhecimento da frase aqui</string>
     <string name="wake_verify_wait">Diga a frase cadastrada agora.</string>
+    <string name="wake_no_samples">O cadastro terminou sem três amostras. Fale mais perto do celular e espere o contador avançar antes de repetir.</string>
+    <string name="wake_inconsistent">O microfone captou as repetições, mas elas ficaram diferentes. Repita a frase inteira no mesmo ritmo.</string>
     <string name="wake_verify_match">A frase cadastrada foi reconhecida.</string>
     <string name="wake_verify_miss">A frase não foi reconhecida neste teste. Se persistir, pare a escuta e cadastre sua pronúncia novamente.</string>
     <string name="wake_mic_error">O Android não liberou a captura de áudio. Confira a permissão e se outro app está usando o microfone.</string>

@@ -30,7 +30,7 @@ class JarvisApplication : Application() {
     val updates by lazy { UpdateEngine.get(this) }
     var toolForeground = false
     val agent by lazy {
-        val tools = AndroidTools(this, memory)
+        val tools = AndroidTools(this, memory, assistantVoice::offerMapsFollowUp)
         val native = AndroidNativeTools(this, memory, { toolForeground }) {
             if (!updates.state.value.configured) {
                 ToolResult(ToolStatus.Unavailable, "O canal de atualizações não está configurado.")

@@ -52,8 +52,9 @@ suspend fun listenForWakeSamples(accept: (List<FloatArray>) -> Boolean): Unit = 
     val frame = ShortArray(frameSize)
     val segment = mutableListOf<FloatArray>()
     var quiet = 0
-    var noise = 75.0
+    var noise = 20.0
     var filled = 0
+    var silentFrames = 0
     try {
         check(recorder.state == AudioRecord.STATE_INITIALIZED)
         recorder.startRecording()
@@ -70,15 +71,19 @@ suspend fun listenForWakeSamples(accept: (List<FloatArray>) -> Boolean): Unit = 
             if (filled < frameSize) continue
             filled = 0
             val level = sqrt(frame.sumOf { it.toDouble() * it } / frameSize)
-            val voiced = level > (noise * 2.8).coerceAtLeast(115.0)
-            if (!voiced && segment.isEmpty()) noise = noise * .97 + level * .03
+            silentFrames = if (level == 0.0) silentFrames + 1 else 0
+            if (silentFrames >= 100) {
+                check(recorder.activeRecordingConfiguration?.isClientSilenced != true)
+            }
+            val voiced = level > (noise * 2.5).coerceAtLeast(35.0)
+            if (!voiced && segment.isEmpty()) noise = noise * .95 + level * .05
             if (voiced || segment.isNotEmpty()) {
                 segment.add(features(frame))
                 quiet = if (voiced) 0 else quiet + 1
             }
-            if (quiet == 17 || segment.size >= 150) {
+            if (quiet == 25 || segment.size >= 200) {
                 val length = segment.size - quiet
-                if (quiet == 17 && length in 18..130 && accept(segment.take(length))) break
+                if (quiet == 25 && length in 15..170 && accept(segment.take(length))) break
                 segment.clear()
                 quiet = 0
             }

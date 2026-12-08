@@ -4,6 +4,16 @@ import java.text.Normalizer
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
+fun isHomeNavigationCommand(input: String): Boolean =
+    normalizeCommand(input).replaceFirst(Regex("^jarvis[,!:.]?\\s+"), "")
+        .trimEnd('.', '?', '!').replace(Regex("[\"“”]"), "") in homeNavigationCommands
+
+private val homeNavigationCommands = setOf(
+    "me leve para casa", "me levar para casa", "me leve pra casa", "me levar pra casa",
+    "ir para casa", "ir pra casa", "navegar para casa", "navegue para casa",
+    "tracar rota para casa", "trace uma rota para casa",
+)
+
 sealed interface LocalCommand {
     data class Execute(val call: ToolCall) : LocalCommand
     data class Clarify(val message: String, val privateTurn: Boolean = false) : LocalCommand
@@ -20,6 +30,10 @@ class LocalCommandEngine(private val elapsedNanos: () -> Long = System::nanoTime
         val now = elapsedNanos()
         val askedAt = waitingForContact.getAndSet(Long.MIN_VALUE)
         if (text.isBlank()) return clarify("Diga o que deseja fazer, senhor.")
+        homeAddress.matchEntire(input.trim())?.groupValues?.get(1)?.trim()?.let { address ->
+            if (address.length !in 5..240) return clarify("Informe o endereço completo da sua casa.", privateTurn = true)
+            return call("salvarMemoria", "chave" to ToolValue.Text("casa"), "valor" to ToolValue.Text(address))
+        }
         if (text.startsWith("nao ") || text.contains(" ou ")) {
             return clarify("Diga uma única ação que deseja executar.", privateTurn = true)
         }
@@ -35,6 +49,7 @@ class LocalCommandEngine(private val elapsedNanos: () -> Long = System::nanoTime
                 if (personPattern.matches(it)) return call("discarContato", "nome" to ToolValue.Text(it))
             }
         }
+        if (isHomeNavigationCommand(text)) return call("irParaCasa")
         when (text) {
             "ligar lanterna", "ligar a lanterna", "ligue a lanterna", "liga a lanterna", "ative a lanterna", "ativar a lanterna",
             "acenda a lanterna", "ligue lanterna" -> return call("ligarLanterna")
@@ -127,6 +142,7 @@ class LocalCommandEngine(private val elapsedNanos: () -> Long = System::nanoTime
         LocalCommand.Execute(ToolCall(name, mapOf(*arguments)))
 
     private companion object {
+        val homeAddress = Regex("(?:jarvis[,!:]? +)?(?:salve|cadastre|defina) (?:o )?endere[cç]o (?:da minha casa|de casa) (?:como|para) (.+)", RegexOption.IGNORE_CASE)
         val personPattern = Regex("[a-z0-9][a-z0-9 .'-]{0,79}")
         val settings = mapOf(
             "wi-fi" to "wifi", "wifi" to "wifi", "bluetooth" to "bluetooth", "tela" to "tela",

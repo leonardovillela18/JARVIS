@@ -22,6 +22,12 @@
 
 Use **Testar reconhecimento da frase aqui** para verificar a captura sem sair do app. **Testar abertura pelo Android** verifica a sessão de assistente sem depender da frase. Se a abertura automática falhar com a escuta ativa, a notificação oferece acesso direto ao app.
 
+### Continuar por voz no Maps
+
+1. Diga “salve o endereço de casa como”, seguido do endereço completo, e confirme. Você também pode usar uma memória existente com a chave `casa`. O endereço fica na memória local do JARVIS.
+2. Com a ativação por frase ligada e a tela desbloqueada, diga “abra o Maps”. Depois que o Maps abrir, diga “me leve para casa” em até 15 segundos. Esse turno extra usa o reconhecedor local pt-BR, quando disponível, e termina ao ouvir uma frase ou ao atingir o limite. A escuta pela frase de ativação volta em seguida.
+3. Se o turno extra não estiver disponível, invoque o assistente pelo gesto do Android ou pela frase cadastrada e peça “me leve para casa”. O mesmo comando funciona pelo Chat. O JARVIS envia o endereço ao Google Maps para iniciar a rota. [Intents do Google Maps para Android](https://developer.android.com/guide/components/google-maps-intents)
+
 **Voz robótica.** Em **Configurações → Voz do JARVIS**, ative a opção para aplicar um efeito digital à voz local pt-BR. A voz original precisa estar instalada no Android. Para testar a diferença, diga “consulte a bateria” com a opção desligada e depois ligada.
 
 ## Validar em aparelho

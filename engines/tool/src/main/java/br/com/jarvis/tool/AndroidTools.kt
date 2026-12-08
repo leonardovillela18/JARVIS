@@ -9,6 +9,7 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import br.com.jarvis.memory.AssistantMemory
@@ -22,7 +23,11 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
 
-class AndroidTools(context: Context, private val memory: AssistantMemory) {
+class AndroidTools(
+    context: Context,
+    private val memory: AssistantMemory,
+    private val onVoiceMapsOpened: () -> Unit = {},
+) {
     private val app = context.applicationContext
     private val clock get() = Clock.systemDefaultZone()
     private val locale = Locale.forLanguageTag("pt-BR")
@@ -54,6 +59,9 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
         ToolDefinition("abrirAplicativo", "Abre um app instalado pelo nome exibido",
             mapOf("nome" to ToolParameter.Text("Nome do aplicativo", 80)),
             needsConfirmation = true, directWhenExplicit = true, execute = ::openApp),
+        ToolDefinition("irParaCasa", "Abre a navegação para o endereço de casa salvo no JARVIS",
+            needsConfirmation = true, localOnly = true, privateTurn = true,
+            directWhenExplicit = true, execute = { navigateHome() }),
         ToolDefinition("consultarBateria", "Percentual atual da bateria", parallelSafe = true, execute = { readBattery() }),
         ToolDefinition("consultarArmazenamento", "Espaço disponível no armazenamento interno", parallelSafe = true, execute = { readStorage() }),
         ToolDefinition("ajustarVolume", "Ajusta o volume de mídia",
@@ -75,10 +83,12 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
     private suspend fun openApp(call: ToolCall): ToolResult {
         val name = call.text("nome").trim()
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val requestedName = normalizeCommand(name)
         val matches = app.packageManager.queryIntentActivities(launcher, 0)
             .filter { it.activityInfo.packageName != app.packageName &&
                 (normalizeCommand(it.loadLabel(app.packageManager).toString()) == normalizeCommand(name) ||
-                    it.activityInfo.packageName.equals(name, ignoreCase = true)) }
+                    it.activityInfo.packageName.equals(name, ignoreCase = true) ||
+                    (requestedName in setOf("maps", "google maps", "meu maps") && it.activityInfo.packageName == mapsPackage)) }
             .groupBy { it.activityInfo.packageName }
         val match = matches.values.singleOrNull()?.firstOrNull()
             ?: return ToolResult(ToolStatus.Unavailable, "Nenhum aplicativo único corresponde ao nome informado.")
@@ -90,10 +100,36 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
         return try {
             app.startActivity(Intent(launcher).setComponent(ComponentName(match.activityInfo.packageName, match.activityInfo.name))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            if (match.activityInfo.packageName == mapsPackage && kotlin.coroutines.coroutineContext[AppLaunchAnnouncement] != null) {
+                onVoiceMapsOpened()
+            }
             ToolResult.success(announcement, reportVerbatim = true)
         } catch (_: ActivityNotFoundException) {
             ToolResult(ToolStatus.Unavailable, "O aplicativo não está mais disponível para abertura.")
         }
+    }
+
+    private suspend fun navigateHome(): ToolResult {
+        val address = memory.find("casa")?.takeIf { it.isNotBlank() } ?: return ToolResult(
+            ToolStatus.Unavailable,
+            "Cadastre seu endereço dizendo «salve o endereço de casa como», seguido do endereço completo.",
+        )
+        if (app.getSystemService(KeyguardManager::class.java).isDeviceLocked) {
+            return ToolResult(ToolStatus.Unavailable, "Desbloqueie o aparelho para iniciar a navegação.")
+        }
+        return try {
+            announceAppLaunch("Abrindo a rota para casa.")
+            val destination = Uri.parse("google.navigation:q=" + Uri.encode(address))
+            app.startActivity(Intent(Intent.ACTION_VIEW, destination).setPackage(mapsPackage)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ToolResult.success("Rota para casa encaminhada ao Google Maps.", reportVerbatim = true)
+        } catch (_: ActivityNotFoundException) {
+            ToolResult(ToolStatus.Unavailable, "O Google Maps não está disponível neste aparelho.")
+        }
+    }
+
+    private companion object {
+        const val mapsPackage = "com.google.android.apps.maps"
     }
 
     private fun readBattery(): ToolResult {

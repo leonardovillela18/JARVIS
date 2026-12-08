@@ -12,6 +12,7 @@ O microfone e o envio de texto funcionam sem importar a Llama. O `LocalCommandEn
 | “Ajuste o volume para 30%”; “ative o modo silencioso” | Ajusta mídia; para silencioso, conceda o acesso ao modo Não perturbe e repita o comando. O app confere o nível ou modo informado pelo Android. |
 | “Consultar bateria”; “quanto espaço livre tenho” | Lê percentual e espaço interno por APIs locais. |
 | “Abra as configurações de Wi-Fi”; “verifique as atualizações do JARVIS” | Abre uma tela da lista permitida ou consulta o canal OTA configurado, sem baixar ou instalar por voz. |
+| “Me leve para casa” | Envia ao Google Maps o endereço da memória local `casa`. |
 
 Para “ligue para”, dê o complemento “para Maria Silva” na próxima interação em até 30 segundos. Se vários contatos corresponderem, repita com o nome completo. Se houver vários telefones, tente “ligue para Maria Silva celular”, com os tipos celular, casa ou trabalho cadastrados na agenda. A confirmação mostra o contato e os quatro últimos dígitos. Contatos não entram no histórico de ferramentas ou de conversas do JARVIS. Apelidos ficam no Room com recuperação pelo modelo desativada.
 

@@ -1,5 +1,8 @@
 # Alterações do JARVIS
 
+- O cadastro de “Olá, Jarvis” e “Hello, Jarvis” ficou mais sensível a vozes baixas e informa se faltaram amostras ou se as repetições ficaram diferentes.
+- “Me leve para casa” abre a rota no Google Maps com o endereço salvo na memória `casa`. Com a ativação por voz ligada e o reconhecimento local pt-BR disponível, diga a frase depois de pedir “abra o Maps”.
+
 - O modo Gemini usa o Gemini 3.5 Flash-Lite. A atualização aproveita a chave e a opção de provedor já salvas no aparelho.
 
 - O Gemini agora tem um teste de conexão e diagnóstico da última chamada em Configurações. Pedidos com funções sem argumentos usam o formato recomendado pela API.
