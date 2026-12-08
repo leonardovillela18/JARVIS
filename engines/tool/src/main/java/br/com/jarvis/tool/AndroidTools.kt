@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
+import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
@@ -71,7 +72,7 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
             ), setOf(ToolPermission.Notifications), needsConfirmation = true, execute = ::scheduleReminder),
     ) + extra)
 
-    private fun openApp(call: ToolCall): ToolResult {
+    private suspend fun openApp(call: ToolCall): ToolResult {
         val name = call.text("nome").trim()
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val matches = app.packageManager.queryIntentActivities(launcher, 0)
@@ -81,10 +82,15 @@ class AndroidTools(context: Context, private val memory: AssistantMemory) {
             .groupBy { it.activityInfo.packageName }
         val match = matches.values.singleOrNull()?.firstOrNull()
             ?: return ToolResult(ToolStatus.Unavailable, "Nenhum aplicativo único corresponde ao nome informado.")
+        val announcement = "Abrindo ${match.loadLabel(app.packageManager)}."
+        announceAppLaunch(announcement)
+        if (app.getSystemService(KeyguardManager::class.java).isDeviceLocked) {
+            return ToolResult(ToolStatus.Unavailable, "Desbloqueie o aparelho para abrir o aplicativo.")
+        }
         return try {
             app.startActivity(Intent(launcher).setComponent(ComponentName(match.activityInfo.packageName, match.activityInfo.name))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            ToolResult.success("Abrindo ${match.loadLabel(app.packageManager)}.", reportVerbatim = true)
+            ToolResult.success(announcement, reportVerbatim = true)
         } catch (_: ActivityNotFoundException) {
             ToolResult(ToolStatus.Unavailable, "O aplicativo não está mais disponível para abertura.")
         }

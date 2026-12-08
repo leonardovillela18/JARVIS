@@ -1,0 +1,4 @@
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:recognitionService="br.com.jarvis.JarvisAssistantService"
+    android:sessionService="br.com.jarvis.JarvisSessionService"
+    android:supportsAssist="true" />

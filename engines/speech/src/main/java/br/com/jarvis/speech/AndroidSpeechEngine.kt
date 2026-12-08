@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -33,9 +34,9 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
             )
-            val limit = TextToSpeech.getMaxSpeechInputLength()
+            val limit = if (options.robotic) 300 else TextToSpeech.getMaxSpeechInputLength()
             for (chunk in speechChunks(text, limit)) {
-                play(chunk, onStarted)
+                if (options.robotic) playRobot(chunk, onStarted) else play(chunk, onStarted)
             }
         }
     }
@@ -47,6 +48,33 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
                 TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
         }
         .sortedWith(compareByDescending<Voice> { it.quality }.thenBy { it.name })
+
+    private suspend fun TextToSpeech.playRobot(text: String, onStarted: () -> Unit) {
+        val file = withContext(Dispatchers.IO) { File.createTempFile("jarvis-speech-", ".wav", app.cacheDir) }
+        val done = CompletableDeferred<Boolean>()
+        try {
+            val id = UUID.randomUUID().toString()
+            if (setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String) = Unit
+                override fun onDone(utteranceId: String) {
+                    if (utteranceId == id) done.complete(true)
+                }
+                @Suppress("OVERRIDE_DEPRECATION")
+                override fun onError(utteranceId: String) {
+                    if (utteranceId == id) done.complete(false)
+                }
+            }) != TextToSpeech.SUCCESS || synthesizeToFile(text, null, file, id) != TextToSpeech.SUCCESS ||
+                withTimeoutOrNull(30_000) { done.await() } != true
+            ) throw SpeechException(SpeechFailure.Playback)
+            if (!playRoboticWave(file, onStarted)) {
+                setPitch(.7f)
+                play(text, onStarted)
+            }
+        } finally {
+            if (!done.isCompleted) stop()
+            file.delete()
+        }
+    }
 
     private suspend fun TextToSpeech.play(text: String, onStarted: () -> Unit) {
         val id = UUID.randomUUID().toString()

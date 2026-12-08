@@ -78,6 +78,7 @@ internal fun JarvisApp(
     devices: @Composable () -> Unit,
     internet: @Composable () -> Unit,
     updates: @Composable () -> Unit,
+    assistant: @Composable () -> Unit,
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.Home) }
     var animate by rememberSaveable { mutableStateOf(true) }
@@ -150,6 +151,7 @@ internal fun JarvisApp(
                             Destination.Settings -> {
                                 SettingsScreen(animate, onAnimate = { animate = it })
                                 VoiceSettings(chatState, chat)
+                                assistant()
                                 internet()
                                 updates()
                             }

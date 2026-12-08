@@ -13,9 +13,14 @@
 - A sessão requer um toque e permissão de microfone. O reconhecedor é encerrado em resultado, erro, cancelamento ou após 30 segundos. Ao sair da tela visível do aplicativo, o ciclo de vida da Activity cancela a sessão com voz. O JARVIS não armazena o áudio. As preferências de voz e a autorização do serviço padrão vivem na sessão atual do app.
 - O ChatViewModel aguarda o encerramento do reconhecedor antes da inferência e mantém o botão na função de parar até que o sintetizador também tenha sido encerrado. O microfone só abre com um novo toque. O núcleo usa eventos do reconhecedor, da inferência e do sintetizador para indicar escuta, processamento e fala. As ondas animadas representam a fase, sem medição do volume do áudio.
 
-## Extensão futura para “Jarvis”
+## Ativação “Olá, Jarvis”
 
-A ativação por botão entra no orquestrador da sessão através de `startVoice()`. Os adaptadores de reconhecimento e leitura são independentes da origem do acionamento. Uma implementação de palavra de ativação deverá usar um detector separado, com consentimento específico, indicador de captura, forma de desligamento e exclusão mútua com o TTS. O `SpeechRecognizer` seguirá limitado a sessões curtas. Para qualquer captura fora da Activity, avalie as permissões em uso e os limites de início de serviços em primeiro plano do tipo microfone. Nesta versão a captura fica vinculada à Activity e a palavra de ativação é uma extensão futura. [Restrições de execução em segundo plano](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start) · [Tipos de serviço em primeiro plano](https://developer.android.com/develop/background-work/services/fgs/service-types)
+1. Em **Configurações → Ativação por voz**, escolha **Definir JARVIS como assistente padrão** no Android 12 ou posterior e confirme no sistema.
+2. Toque em **Cadastrar e ativar “Olá, Jarvis”**, conceda microfone e notificações e repita a frase três vezes com pausas em um local silencioso. O detector compara exemplos acústicos e a precisão varia com ambiente, distância e pronúncia.
+3. Volte à tela inicial do Android com o telefone desbloqueado, diga a frase sozinha e aguarde o núcleo começar a escutar antes de falar o comando. O botão **Parar escuta** fica nas Configurações do JARVIS e na notificação.
+4. O detector roda localmente e pausa quando a Activity está visível ou o aparelho está bloqueado. Os exemplos acústicos ficam só em memória. Após parar a escuta, reiniciar o aparelho ou perder o processo, é preciso cadastrar novamente. A frase aciona uma sessão normal, sujeita às mesmas permissões e confirmações de comandos.
+
+**Voz robótica.** Em **Configurações → Voz do JARVIS**, ative a opção para aplicar um efeito digital à voz local pt-BR. A voz original precisa estar instalada no Android. Para testar a diferença, diga “consulte a bateria” com a opção desligada e depois ligada.
 
 ## Validar em aparelho
 

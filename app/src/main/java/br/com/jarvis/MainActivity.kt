@@ -1,7 +1,12 @@
 package br.com.jarvis
 
 import android.Manifest
+import android.app.KeyguardManager
+import android.app.NotificationManager
+import android.app.role.RoleManager
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,6 +14,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,8 +31,21 @@ import br.com.jarvis.ui.UpdateSettings
 import kotlinx.coroutines.launch
 import br.com.jarvis.automation.AllowedAppLauncher
 import br.com.jarvis.ui.ToolApprovalDialog
+import br.com.jarvis.ui.AssistantSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 
 class MainActivity : ComponentActivity() {
+    private val assistantVoice get() = (application as JarvisApplication).assistantVoice
+    private var assistantSelected by mutableStateOf(false)
+    private var enrollment: Job? = null
+    private val assistantRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        assistantSelected = AssistantVoice.selected(this)
+    }
+    private val wakePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && hasWakePermissions()) trainWakePhrase()
+        else assistantVoice.stop(failed = true)
+    }
     private val model by viewModels<HomeViewModel> {
         viewModelFactory {
             initializer { HomeViewModel((application as JarvisApplication).memory) }
@@ -85,6 +105,13 @@ class MainActivity : ComponentActivity() {
                     },
                     internet = { InternetSettings((application as JarvisApplication).internet) },
                     updates = { UpdateSettings((application as JarvisApplication).updates) },
+                    assistant = {
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            val wake by assistantVoice.state.collectAsStateWithLifecycle()
+                            AssistantSettings(assistantSelected, wake, chatState.busy, ::selectAssistant,
+                                ::requestWakePermissions, ::stopWakePhrase)
+                        }
+                    },
                 )
                 chatState.approval?.let { ToolApprovalDialog(it, chat::confirmTool) }
             }
@@ -94,6 +121,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val app = application as JarvisApplication
+        assistantVoice.activityVisibility(true)
         app.toolForeground = true
         app.updates.schedule()
         lifecycleScope.launch { app.updates.check(onlyAutomatic = true) }
@@ -105,10 +133,82 @@ class MainActivity : ComponentActivity() {
         app.internet.cancelPending()
         chat.declinePendingTool()
         chat.stopVoice()
+        enrollment?.cancel()
+        assistantVoice.activityVisibility(false)
         super.onStop()
     }
 
+    override fun onResume() {
+        super.onResume()
+        assistantSelected = Build.VERSION.SDK_INT >= 31 && AssistantVoice.selected(this)
+        acceptAssistantIntent()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) acceptAssistantIntent()
+    }
+
+    private fun acceptAssistantIntent() {
+        val intent = intent ?: return
+        val ticket = intent.getStringExtra(AssistantVoice.EXTRA_TICKET)
+        intent.removeExtra(AssistantVoice.EXTRA_TICKET)
+        if (assistantVoice.consumeTicket(ticket) && AssistantVoice.selected(this) &&
+            !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        ) startVoice()
+    }
+
+    private fun selectAssistant() {
+        val role = getSystemService(RoleManager::class.java)
+        if (role.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+            assistantRole.launch(role.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+        }
+    }
+
+    private fun hasWakePermissions() =
+        checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
+            getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+    private fun requestWakePermissions() {
+        if (hasWakePermissions()) {
+            trainWakePhrase()
+            return
+        }
+        val permissions = buildList {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                add(Manifest.permission.RECORD_AUDIO)
+            }
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (permissions.isEmpty()) assistantVoice.stop(failed = true)
+        else wakePermissions.launch(permissions.toTypedArray())
+    }
+
+    private fun trainWakePhrase() {
+        if (enrollment?.isActive == true || chat.state.value.busy || !AssistantVoice.selected(this)) return
+        enrollment = lifecycleScope.launch {
+            try {
+                if (assistantVoice.train()) startForegroundService(Intent(this@MainActivity, JarvisWakeService::class.java))
+            } catch (cancelled: CancellationException) {
+                assistantVoice.stop()
+                throw cancelled
+            } catch (_: RuntimeException) {
+                assistantVoice.stop(failed = true)
+            }
+        }
+    }
+
+    private fun stopWakePhrase() {
+        enrollment?.cancel()
+        assistantVoice.stop()
+        stopService(Intent(this, JarvisWakeService::class.java))
+    }
+
     private fun startVoice() {
+        if (assistantVoice.state.value == WakeState.Training) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             chat.startVoice()
         } else {

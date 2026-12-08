@@ -19,6 +19,7 @@ import br.com.jarvis.update.UpdateEngine
 import br.com.jarvis.update.UpdateStatus
 
 class JarvisApplication : Application() {
+    internal val assistantVoice = AssistantVoice()
     val memory by lazy { RoomMemoryRepository(this) }
     val models by lazy { ModelManager(this) }
     val aiEngine: AIEngine by lazy { ExecuTorchAIEngine(this, models) }

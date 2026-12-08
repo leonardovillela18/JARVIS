@@ -20,6 +20,7 @@ import br.com.jarvis.ChatViewModel
 import br.com.jarvis.R
 import br.com.jarvis.VoicePhase
 import br.com.jarvis.VoiceState
+import br.com.jarvis.WakeState
 import br.com.jarvis.speech.SpeechFailure
 import br.com.jarvis.voice.OfflineRecognition
 import br.com.jarvis.voice.RecognitionRoute
@@ -66,6 +67,35 @@ internal fun SpeechStatus(state: VoiceState) {
 }
 
 @Composable
+internal fun AssistantSettings(
+    selected: Boolean,
+    state: WakeState,
+    busy: Boolean,
+    onSelect: () -> Unit,
+    onTrain: () -> Unit,
+    onStop: () -> Unit,
+) {
+    JarvisPanel {
+        Text(stringResource(R.string.wake_title), style = MaterialTheme.typography.titleMedium)
+        if (selected) {
+            Text(stringResource(R.string.wake_selected))
+            when (state) {
+                WakeState.Training, WakeState.Active -> {
+                    Text(stringResource(if (state == WakeState.Training) R.string.wake_training else R.string.wake_active))
+                    TextButton(onClick = onStop) { Text(stringResource(R.string.wake_stop)) }
+                }
+                WakeState.Off, WakeState.Failed -> {
+                    Text(stringResource(if (state == WakeState.Failed) R.string.wake_failed else R.string.wake_consent), color = Steel)
+                    TextButton(onClick = onTrain, enabled = !busy) { Text(stringResource(R.string.wake_train)) }
+                }
+            }
+        } else {
+            TextButton(onClick = onSelect) { Text(stringResource(R.string.wake_select)) }
+        }
+    }
+}
+
+@Composable
 internal fun VoiceSettings(state: ChatState, model: ChatViewModel) {
     val voice = state.voice
     val enabled = !state.busy
@@ -84,6 +114,14 @@ internal fun VoiceSettings(state: ChatState, model: ChatViewModel) {
     JarvisPanel {
         Text(stringResource(R.string.speech_settings), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.speech_local_only), color = Steel)
+        val robotic = stringResource(R.string.speech_robotic)
+        Text(robotic)
+        Switch(
+            checked = voice.options.robotic,
+            onCheckedChange = { model.speechOptions(voice.options.copy(robotic = it)) },
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = robotic },
+        )
         val readTextReplies = stringResource(R.string.speech_read_text)
         Text(readTextReplies)
         Switch(

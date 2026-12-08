@@ -1,5 +1,8 @@
 # Alterações do JARVIS
 
+- No Android 12 ou superior, escolha o JARVIS como assistente padrão e cadastre “Olá, Jarvis” para ativá-lo em segundo plano com o aparelho desbloqueado. A escuta é local, aparece em uma notificação e pode ser desligada a qualquer momento.
+- Em **Configurações → Voz do JARVIS**, ative **Voz robótica** para ouvir respostas com efeito digital. A abertura de aplicativos por voz pode ser anunciada antes de trocar de tela.
+
 - O Início ganhou um núcleo de anéis animados. Toque no centro do JARVIS para começar ou interromper a conversa por voz. A transcrição aparece abaixo do núcleo.
 - Em **Mais → Cor do JARVIS**, escolha entre oito cores. A escolha fica salva no aparelho e vale para o núcleo e os destaques do app.
 - O Chat destaca as mensagens e o campo de envio. O modelo, as métricas e a opção de limpar a conversa ficam em **Opções do chat**.

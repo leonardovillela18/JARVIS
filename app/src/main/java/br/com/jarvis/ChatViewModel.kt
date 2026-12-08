@@ -16,6 +16,8 @@ import br.com.jarvis.speech.SpeechEngine
 import br.com.jarvis.speech.SpeechException
 import br.com.jarvis.speech.SpeechFailure
 import br.com.jarvis.speech.SpeechOptions
+import br.com.jarvis.tool.AppLaunchAnnouncement
+import kotlinx.coroutines.withContext
 import br.com.jarvis.speech.SpeechVoice
 import br.com.jarvis.voice.RecognitionRoute
 import br.com.jarvis.voice.VoiceEngine
@@ -214,8 +216,12 @@ class ChatViewModel(
                 ensureActive()
                 updateVoice { it.copy(phase = VoicePhase.Responding, transcript = text,
                     localServiceFailed = it.localServiceFailed && route != RecognitionRoute.OnDevice) }
-                val response = runTurn(text, clearDraft = false)
-                speakResponse(response, after = VoicePhase.Responding)
+                var launchAnnouncement: String? = null
+                val response = withContext(AppLaunchAnnouncement { announcement ->
+                    speakResponse(announcement, after = VoicePhase.Responding)
+                    launchAnnouncement = announcement
+                }) { runTurn(text, clearDraft = false) }
+                if (response != launchAnnouncement) speakResponse(response, after = VoicePhase.Responding)
             } catch (failure: VoiceException) {
                 updateVoice {
                     val failedLocally = it.route == RecognitionRoute.OnDevice && failure.reason.allowsAlternative

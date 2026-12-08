@@ -1,4 +1,16 @@
 <resources>
+    <bool name="assistant_available">false</bool>
+    <string name="wake_title">Ativação por voz</string>
+    <string name="wake_select">Definir JARVIS como assistente padrão</string>
+    <string name="wake_selected">JARVIS é o assistente padrão.</string>
+    <string name="wake_consent">Ative para usar o microfone em segundo plano com o celular desbloqueado. A frase fica em memória no aparelho até você parar a escuta ou encerrar o processo.</string>
+    <string name="wake_train">Cadastrar e ativar “Olá, Jarvis”</string>
+    <string name="wake_training">Diga “Olá, Jarvis” três vezes, com uma pausa entre as repetições.</string>
+    <string name="wake_active">Ativação “Olá, Jarvis” ligada</string>
+    <string name="wake_notice">Escuta local em segundo plano com o aparelho desbloqueado.</string>
+    <string name="wake_stop">Parar escuta</string>
+    <string name="wake_failed">Não foi possível ativar a escuta. Confira as permissões e repita a frase três vezes em um local silencioso.</string>
+    <string name="speech_robotic">Voz robótica</string>
     <string name="appearance_title">Cor do JARVIS</string>
     <string name="appearance_save_error">Não foi possível salvar a cor. Tente novamente.</string>
     <string name="color_cyan">Ciano</string>

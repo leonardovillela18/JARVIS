@@ -1,5 +1,11 @@
 # Progresso
 
+## Assistente padrão e voz robótica
+
+- No Android 12 ou superior, o JARVIS pode receber a função de assistente padrão. A ativação por frase compara três exemplos acústicos em memória, com escuta local opt-in, notificação de parada e suspensão da captura quando o aparelho está bloqueado ou o JARVIS está visível. A sessão do assistente encaminha um acionamento de uso único à Activity.
+- A opção Voz robótica aplica modulação local ao áudio do sintetizador pt-BR. Comandos de voz para abrir outro app podem receber um anúncio antes da troca de Activity.
+- `testDebugUnitTest :app:assembleDebug` pelo Wrapper concluiu com 60 testes aprovados, incluindo dois de comparação acústica e o teste HTTPS. O APK debug sem assinatura incluiu os serviços esperados, verificados com `aapt dump xmltree`. O ADB não listou aparelhos. O cadastro, a palavra de ativação e o áudio ainda precisam de validação no Galaxy A34 5G.
+
 ## Núcleo interativo e aparência
 
 - O núcleo animado do Início recebe o toque para iniciar ou interromper a voz. A tela mantém a transcrição e os avisos da sessão. Em Mais, oito cores alteram o núcleo e os destaques. A preferência fica na tabela `preferences` do Room v3, com gravação transacional e sem alteração do esquema.
