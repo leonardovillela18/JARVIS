@@ -26,20 +26,15 @@ import br.com.jarvis.voice.RecognitionRoute
 import br.com.jarvis.voice.VoiceFailure
 
 @Composable
-internal fun VoiceStatus(state: VoiceState, showResponse: Boolean, onAllowSystem: (Boolean) -> Unit) {
+internal fun VoiceStatus(state: VoiceState, showFinalTranscript: Boolean, onAllowSystem: (Boolean) -> Unit) {
     val routeLabel = when (state.route) {
-        RecognitionRoute.OnDevice -> R.string.voice_route_local
+        RecognitionRoute.OnDevice -> null
         RecognitionRoute.System -> R.string.voice_route_system
-        null -> when {
-            state.support?.route(state.allowSystem) == RecognitionRoute.System ->
-                R.string.voice_system_next
-            state.localServiceFailed -> R.string.voice_local_recent_failure
-            else -> state.support?.offline?.label
-        }
+        null -> R.string.voice_system_next.takeIf { state.support?.route(state.allowSystem) == RecognitionRoute.System }
     }
     routeLabel?.let { Text(stringResource(it), color = Steel, style = MaterialTheme.typography.bodySmall) }
     val partial = state.phase == VoicePhase.Listening || state.phase == VoicePhase.Transcribing
-    if (state.transcript.isNotBlank() && (showResponse || partial)) {
+    if (state.transcript.isNotBlank() && (showFinalTranscript || partial)) {
         Text(
             stringResource(
                 if (partial) R.string.voice_partial else R.string.voice_transcription,
@@ -48,7 +43,6 @@ internal fun VoiceStatus(state: VoiceState, showResponse: Boolean, onAllowSystem
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    if (showResponse && state.response.isNotBlank()) Text(state.response, Modifier.fillMaxWidth())
     state.failure?.let { Text(stringResource(it.label), color = MaterialTheme.colorScheme.error) }
     state.recognitionErrorCode?.let {
         Text(stringResource(R.string.voice_android_error_code, it), color = Steel,

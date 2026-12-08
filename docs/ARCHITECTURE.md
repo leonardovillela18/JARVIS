@@ -10,7 +10,7 @@
 Compose → HomeViewModel → MemoryRepository ← RoomMemoryRepository → Room
 ```
 
-O pacote `br.com.jarvis.ui` contém o tema, as telas, a navegação adaptável e os componentes visuais reutilizáveis. Em janelas compactas, as telas secundárias ficam no menu Mais. Em janelas amplas, as sete telas ficam acessíveis na barra lateral. A Activity fornece o estado do ViewModel e os callbacks para a interface.
+O pacote `br.com.jarvis.ui` contém o tema, as telas, a navegação adaptável e os componentes visuais reutilizáveis. A aba Mais oferece a escolha de cor em janelas compactas e amplas. A preferência é observada pelo ViewModel e armazenada na tabela `preferences` existente do Room. A Activity fornece o estado e os callbacks para a interface.
 
 O núcleo Compose recebe um `CoreState` e a preferência de animação da sessão. No Início, os eventos reais de reconhecimento, geração e leitura controlam o núcleo. O Diagnóstico mantém a prévia identificada dos seis estados. A tela de Memórias e o indicador de armazenamento no Diagnóstico refletem o estado que o ViewModel obtém do Room.
 

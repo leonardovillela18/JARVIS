@@ -68,7 +68,7 @@ internal fun SmartDevices(state: DevicesState, model: DevicesViewModel) {
             }
         } ?: HomeAssistantForm(state.busy, model::connect)
         if (state.busy) Text(stringResource(R.string.smart_working), color = Steel)
-        state.message?.let { Text(it, color = Cyan) }
+        state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
     }
     JarvisPanel {
         Text(stringResource(R.string.smart_tapo_description), color = Steel)

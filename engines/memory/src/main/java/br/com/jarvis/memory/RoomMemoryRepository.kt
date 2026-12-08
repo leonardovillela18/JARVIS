@@ -34,6 +34,12 @@ internal interface PreferenceDao {
     @Query("SELECT EXISTS(SELECT 1 FROM preferences WHERE name = :name)")
     fun contains(name: String): Flow<Boolean>
 
+    @Query("SELECT name FROM preferences WHERE name LIKE 'appearance:accent:%' LIMIT 1")
+    fun observeAccent(): Flow<String?>
+
+    @Query("DELETE FROM preferences WHERE name LIKE 'appearance:accent:%'")
+    suspend fun clearAccent()
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(preference: Preference)
 }
@@ -58,6 +64,12 @@ class RoomMemoryRepository(context: Context) : MemoryRepository, AssistantMemory
     private val records = database.records()
 
     override val introductionAcknowledged = preferences.contains("introduction_acknowledged")
+    override val accentColor = preferences.observeAccent().map { it?.removePrefix("appearance:accent:") }
+
+    override suspend fun setAccentColor(color: String) = database.withTransaction {
+        preferences.clearAccent()
+        preferences.insert(Preference("appearance:accent:$color"))
+    }
 
     override suspend fun acknowledgeIntroduction() {
         preferences.insert(Preference("introduction_acknowledged"))

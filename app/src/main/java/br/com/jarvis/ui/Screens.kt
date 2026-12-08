@@ -2,21 +2,21 @@ package br.com.jarvis.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -25,16 +25,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import br.com.jarvis.HomeState
 import br.com.jarvis.R
@@ -70,6 +70,7 @@ internal fun HomeScreen(
     onStartVoice: () -> Unit,
     onStopVoice: () -> Unit,
     onAllowSystem: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val activeVoice = chat.voice.phase != VoicePhase.Idle
     val state = if (chat.toolExecuting) CoreState.Executing else when (chat.voice.phase) {
@@ -84,35 +85,42 @@ internal fun HomeScreen(
         }
     }
 
-    JarvisPanel {
-        Column(
-            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CoreDisplay(state, animate)
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Box(Modifier.widthIn(max = 388.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            JarvisCore(state, animate, Modifier.fillMaxWidth())
             val action = stringResource(when {
                 chat.voice.phase == VoicePhase.Speaking -> R.string.speech_stop
                 activeVoice -> R.string.voice_stop
                 else -> R.string.voice_start
             })
-            FilledIconButton(
-                onClick = if (activeVoice) onStopVoice else onStartVoice,
-                enabled = activeVoice || !chat.busy,
-                modifier = Modifier.size(64.dp).semantics { contentDescription = action },
+            val status = stringResource(state.label)
+            val coreLabel = stringResource(R.string.app_name)
+            Box(
+                Modifier.fillMaxWidth(.46f).aspectRatio(1f).clip(CircleShape)
+                    .clickable(enabled = activeVoice || !chat.busy, role = Role.Button, onClickLabel = action,
+                        onClick = if (activeVoice) onStopVoice else onStartVoice)
+                    .semantics {
+                        contentDescription = coreLabel
+                        stateDescription = status
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                MicrophoneGlyph(activeVoice)
-            }
-            Text(action, color = Cyan, style = MaterialTheme.typography.labelLarge)
-            if (!chat.hasModel) Text(stringResource(R.string.voice_model_needed), color = Steel)
-            VoiceStatus(chat.voice, showResponse = true, onAllowSystem = onAllowSystem)
-            chat.toolResult?.let { result ->
-                Text(stringResource(R.string.tool_receipt, result.message), color = Cyan)
-                if (result.cached) Text(stringResource(R.string.internet_cached), color = Steel)
-                result.sources.forEach { source ->
-                    Text(stringResource(R.string.internet_source, source.title, source.url), color = Steel)
+                if (state.hasWaveform) {
+                    SoundWave(state, animate, Modifier.fillMaxWidth(.64f).height(36.dp))
+                } else {
+                    Text(stringResource(R.string.core_wordmark), color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace,
+                        letterSpacing = 2.sp, maxLines = 1)
                 }
             }
+        }
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            VoiceStatus(chat.voice, showFinalTranscript = true, onAllowSystem = onAllowSystem)
             if (chat.error != null) Text(stringResource(chat.error.label), color = MaterialTheme.colorScheme.error)
         }
     }
@@ -138,57 +146,13 @@ private fun CoreDisplay(state: CoreState, animate: Boolean) {
     Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
         if (animate) {
             Crossfade(state, label = "core status") { active ->
-                Text(stringResource(active.label), color = active.tint, style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(active.label), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
             }
         } else {
-            Text(stringResource(state.label), color = state.tint, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(state.label), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
         }
     }
     SoundWave(state, animate, Modifier.widthIn(max = 230.dp).fillMaxWidth().height(34.dp))
-}
-
-@Composable
-private fun MicrophoneGlyph(stop: Boolean) {
-    val ink = MaterialTheme.colorScheme.onPrimary
-    Canvas(Modifier.size(24.dp)) {
-        val stroke = 2.dp.toPx()
-        if (stop) {
-            drawRoundRect(ink, Offset(size.width * .25f, size.height * .25f), size * .5f, CornerRadius(stroke))
-        } else {
-            drawRoundRect(
-                ink,
-                Offset(size.width * .34f, size.height * .08f),
-                Size(size.width * .32f, size.height * .53f),
-                CornerRadius(size.width * .16f),
-                style = Stroke(stroke),
-            )
-            drawArc(
-                ink, 0f, 180f, false,
-                Offset(size.width * .17f, size.height * .20f),
-                Size(size.width * .66f, size.height * .57f),
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
-            drawLine(ink, Offset(center.x, size.height * .77f), Offset(center.x, size.height * .94f), stroke, StrokeCap.Round)
-        }
-    }
-}
-
-@Composable
-internal fun SkillsScreen() {
-    InfoPanel(R.string.skill_core_title, R.string.skill_core_description)
-    InfoPanel(R.string.skill_memory_title, R.string.skill_memory_description)
-    InfoPanel(R.string.skill_tools_title, R.string.skill_tools_description)
-}
-
-@Composable
-internal fun MemoriesScreen(homeState: HomeState, onRetry: () -> Unit) {
-    JarvisPanel {
-        Text(stringResource(R.string.memory_preference), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(acknowledgementLabel(homeState)), color = Steel)
-        if (homeState == HomeState.MemoryError) {
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
-        }
-    }
 }
 
 @Composable
@@ -244,11 +208,4 @@ private fun InfoPanel(title: Int, description: Int? = null) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
         description?.let { Text(stringResource(it), color = Steel) }
     }
-}
-
-private fun acknowledgementLabel(state: HomeState): Int = when (state) {
-    HomeState.Loading -> R.string.loading
-    HomeState.Introduction -> R.string.memory_unacknowledged
-    HomeState.Home -> R.string.memory_acknowledged
-    HomeState.MemoryError -> R.string.memory_error
 }

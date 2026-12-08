@@ -1,5 +1,12 @@
 # Progresso
 
+## Núcleo interativo e aparência
+
+- O núcleo animado do Início recebe o toque para iniciar ou interromper a voz. A tela mantém a transcrição e os avisos da sessão. Em Mais, oito cores alteram o núcleo e os destaques. A preferência fica na tabela `preferences` do Room v3, com gravação transacional e sem alteração do esquema.
+- O Chat mostra a conversa e o campo de envio. Modelo, métricas e limpeza da conversa ficam em Opções do chat. Os títulos e textos redundantes da navegação foram reduzidos.
+- A primeira execução de `testDebugUnitTest :app:assembleDebug` compilou o APK, mas o teste novo de preferência falhou ao encerrar as corrotinas após remover o dispatcher de teste. Após corrigir a ordem de encerramento, o Wrapper concluiu os mesmos alvos com 58 testes aprovados, incluindo o teste HTTPS, zero falhas e zero ignorados. O debug sem assinatura passou no `zipalign -c -P 16 4`.
+- `adb devices -l` não encontrou aparelho. A aparência, a restauração da cor no Android e o toque no núcleo precisam ser validados no celular.
+
 ## Transcrição imprecisa em comandos de voz
 
 - O serviço padrão do Android pode ser escolhido explicitamente em Configurações quando a transcrição local vier errada, mesmo com o reconhecedor local disponível. A captura seguinte exige novo toque no microfone, e a interface informa o possível uso de rede.

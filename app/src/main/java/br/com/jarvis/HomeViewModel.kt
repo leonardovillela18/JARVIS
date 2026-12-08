@@ -7,6 +7,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class HomeState { Loading, Introduction, Home, MemoryError }
@@ -14,6 +16,24 @@ enum class HomeState { Loading, Introduction, Home, MemoryError }
 class HomeViewModel(private val memory: MemoryRepository) : ViewModel() {
     private val mutableState = MutableStateFlow(HomeState.Loading)
     val state = mutableState.asStateFlow()
+    val accentColor = memory.accentColor
+        .catch { emit(null) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private val mutableAppearanceError = MutableStateFlow(false)
+    val appearanceError = mutableAppearanceError.asStateFlow()
+    private var colorChange: Job? = null
+
+    fun selectAccentColor(color: String) {
+        colorChange?.cancel()
+        mutableAppearanceError.value = false
+        colorChange = viewModelScope.launch {
+            try {
+                memory.setAccentColor(color)
+            } catch (_: android.database.sqlite.SQLiteException) {
+                mutableAppearanceError.value = true
+            }
+        }
+    }
 
     private var observation: Job? = null
     private var acknowledgement: Job? = null

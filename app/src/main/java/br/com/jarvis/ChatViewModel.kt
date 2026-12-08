@@ -54,7 +54,6 @@ data class VoiceState(
     val localServiceFailed: Boolean = false,
     val speechFailure: SpeechFailure? = null,
     val speakTextReplies: Boolean = true,
-    val response: String = "",
     val options: SpeechOptions = SpeechOptions(),
     val voices: List<SpeechVoice> = emptyList(),
     val loadingVoices: Boolean = false,
@@ -130,7 +129,7 @@ class ChatViewModel(
             memory.clearConversation()
             mutableState.update {
                 it.copy(turns = emptyList(), metrics = null, error = null, toolResult = null, unsaved = null,
-                    voice = it.voice.copy(response = "", transcript = ""))
+                    voice = it.voice.copy(transcript = ""))
             }
         }
     }
@@ -178,7 +177,7 @@ class ChatViewModel(
         val previous = state.value
         if (previous.busy || previous.draft.isBlank()) return
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            updateVoice { it.copy(transcript = "", response = "", route = null, failure = null,
+            updateVoice { it.copy(transcript = "", route = null, failure = null,
                 recognitionErrorCode = null, speechFailure = null) }
             val response = runTurn(previous.draft.trim(), clearDraft = true)
             if (previous.voice.speakTextReplies) speakResponse(response)
@@ -189,7 +188,7 @@ class ChatViewModel(
         val previous = state.value
         if (previous.busy) return
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            updateVoice { it.copy(phase = VoicePhase.Preparing, transcript = "", response = "",
+            updateVoice { it.copy(phase = VoicePhase.Preparing, transcript = "",
                 failure = null, recognitionErrorCode = null, speechFailure = null, route = null) }
             mutableState.update { it.copy(error = null, toolResult = null) }
             try {
@@ -291,7 +290,7 @@ class ChatViewModel(
     private suspend fun speakResponse(text: String?, after: VoicePhase = VoicePhase.Idle) {
         if (text.isNullOrBlank() || !isForeground()) return
         val options = state.value.voice.options
-        updateVoice { it.copy(phase = VoicePhase.Speaking, response = text, speechFailure = null) }
+        updateVoice { it.copy(phase = VoicePhase.Speaking, speechFailure = null) }
         try {
             speechEngine.speak(text, options) { }
         } catch (failure: SpeechException) {

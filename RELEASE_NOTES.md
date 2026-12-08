@@ -1,5 +1,9 @@
 # Alterações do JARVIS
 
+- O Início ganhou um núcleo de anéis animados. Toque no centro do JARVIS para começar ou interromper a conversa por voz. A transcrição aparece abaixo do núcleo.
+- Em **Mais → Cor do JARVIS**, escolha entre oito cores. A escolha fica salva no aparelho e vale para o núcleo e os destaques do app.
+- O Chat destaca as mensagens e o campo de envio. O modelo, as métricas e a opção de limpar a conversa ficam em **Opções do chat**.
+
 - Se a voz estiver sendo transcrita com palavras erradas, você pode escolher **Preferir o reconhecimento do Android** em Configurações e testar novamente pelo microfone. O serviço pode usar a internet.
 - O JARVIS sugere ao reconhecedor frases em português para abrir aplicativos, como “abrir Instagram”, quando o serviço aceita essas sugestões.
 

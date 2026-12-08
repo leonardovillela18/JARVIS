@@ -62,10 +62,7 @@ internal fun NativeSkills(state: ChatState, onTest: (ToolCall, String) -> Unit, 
     val callsGranted = context.checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
     val policyGranted = context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
     JarvisPanel {
-        Text(stringResource(R.string.native_title), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.native_intro), color = Steel)
-        Text(stringResource(if (state.hasModel) R.string.native_model_available else R.string.native_model_unavailable), color = Steel)
-        state.toolResult?.let { Text(stringResource(R.string.tool_receipt, it.message), color = Cyan) }
+        state.toolResult?.let { Text(stringResource(R.string.tool_receipt, it.message), color = MaterialTheme.colorScheme.primary) }
         if (state.voice.phase == VoicePhase.Speaking) {
             TextButton(onClick = onStopReading) { Text(stringResource(R.string.speech_stop)) }
         }
@@ -95,7 +92,7 @@ private fun NativeTestRow(sample: NativeSample, busy: Boolean, permissionNeeded:
         else value.toIntOrNull()?.takeIf { it in field.range }?.let { ToolValue.Integer(it) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, color = Cyan, style = MaterialTheme.typography.titleSmall)
+        Text(label, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
         Text(stringResource(if (permissionNeeded) R.string.native_requires_permission else R.string.native_local), color = Steel)
         sample.fields.forEachIndexed { index, field ->
             OutlinedTextField(

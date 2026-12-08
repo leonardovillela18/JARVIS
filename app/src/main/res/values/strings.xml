@@ -1,4 +1,18 @@
 <resources>
+    <string name="appearance_title">Cor do JARVIS</string>
+    <string name="appearance_save_error">Não foi possível salvar a cor. Tente novamente.</string>
+    <string name="color_cyan">Ciano</string>
+    <string name="color_orange">Laranja</string>
+    <string name="color_green">Verde</string>
+    <string name="color_red">Vermelho</string>
+    <string name="color_pink">Rosa</string>
+    <string name="color_purple">Roxo</string>
+    <string name="color_blue">Azul</string>
+    <string name="color_gold">Dourado</string>
+    <string name="core_wordmark">J.A.R.V.I.S</string>
+    <string name="chat_details">Opções do chat</string>
+    <string name="chat_hide_details">Ocultar opções do chat</string>
+    <string name="chat_voice">Voz</string>
     <string name="app_name">JARVIS</string>
     <string name="loading">Carregando preferências…</string>
     <string name="welcome">Bem-vindo ao JARVIS</string>

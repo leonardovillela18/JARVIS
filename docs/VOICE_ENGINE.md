@@ -1,8 +1,8 @@
 # Conversa por voz
 
-1. Toque em **Falar com o JARVIS** no Início ou no Chat e autorize o microfone no diálogo do Android. Comandos locais funcionam sem importar a Llama.
+1. Toque no centro do núcleo no **Início** ou em **Voz** no **Chat** e autorize o microfone. Comandos locais funcionam sem importar a Llama.
 2. Fale em português brasileiro. A transcrição parcial aparece quando o provedor oferece esse recurso. Ao concluir, o JARVIS encerra o reconhecedor, interpreta a transcrição e lê a resposta com o sintetizador Android. Se o serviço de reconhecimento falhar ao se conectar, o JARVIS pode orientar você pela voz a digitar o comando no Chat.
-3. Use **Parar conversa por voz** para cancelar a escuta, a geração ou a leitura. Para iniciar outro turno, toque novamente no microfone após o encerramento.
+3. Toque novamente no centro do núcleo ou em **Parar conversa por voz** no Chat para cancelar. No Início, a transcrição final fica abaixo dos anéis. Abra o Chat para ler a resposta.
 4. Em **Configurações → Voz do JARVIS**, ajuste velocidade, tonalidade e voz. A leitura das respostas a comandos digitados e testes de habilidades vem ligada e pode ser desativada durante a sessão. Use **Consultar vozes instaladas** para listar as opções locais pt-BR. Se a lista estiver vazia, instale uma voz nas configurações de síntese de voz do Android. A resposta textual permanece no Chat se a leitura ficar indisponível. A fala é interrompida ao sair do JARVIS, inclusive quando uma ação abre outro aplicativo.
 
 ## Privacidade e disponibilidade

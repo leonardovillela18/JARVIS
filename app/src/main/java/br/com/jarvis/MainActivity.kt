@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import br.com.jarvis.ui.JarvisApp
+import br.com.jarvis.ui.JarvisAccent
 import br.com.jarvis.ui.JarvisTheme
 import br.com.jarvis.ui.MemoryLibrary
 import br.com.jarvis.ui.SmartDevices
@@ -65,9 +66,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
             val chatState by chat.state.collectAsStateWithLifecycle()
-            JarvisTheme {
+            val accentColor by model.accentColor.collectAsStateWithLifecycle()
+            val appearanceError by model.appearanceError.collectAsStateWithLifecycle()
+            val accent = JarvisAccent.entries.firstOrNull { it.id == accentColor } ?: JarvisAccent.Cyan
+            JarvisTheme(accent) {
                 JarvisApp(
                     state, model::continueToHome, model::load, chatState, chat, ::startVoice,
+                    accent = accent,
+                    appearanceError = appearanceError,
+                    onAccent = { model.selectAccentColor(it.id) },
                     memories = {
                         val memoryState by memories.state.collectAsStateWithLifecycle()
                         MemoryLibrary(memoryState, memories)

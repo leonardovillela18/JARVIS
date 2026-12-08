@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -47,15 +49,15 @@ import br.com.jarvis.ChatState
 import br.com.jarvis.ChatViewModel
 import br.com.jarvis.R
 
-internal enum class Destination(val label: Int, val description: Int) {
-    Home(R.string.nav_home, R.string.home_description),
-    Chat(R.string.nav_chat, R.string.chat_description),
-    Skills(R.string.nav_skills, R.string.skills_description),
-    Devices(R.string.nav_devices, R.string.devices_description),
-    Memories(R.string.nav_memories, R.string.memories_description),
-    Settings(R.string.nav_settings, R.string.settings_description),
-    Diagnostics(R.string.nav_diagnostics, R.string.diagnostics_description),
-    More(R.string.nav_more, R.string.more_description),
+internal enum class Destination(val label: Int) {
+    Home(R.string.nav_home),
+    Chat(R.string.nav_chat),
+    Skills(R.string.nav_skills),
+    Devices(R.string.nav_devices),
+    Memories(R.string.nav_memories),
+    Settings(R.string.nav_settings),
+    Diagnostics(R.string.nav_diagnostics),
+    More(R.string.nav_more),
 }
 
 private val compactTabs = listOf(Destination.Home, Destination.Chat, Destination.Skills, Destination.More)
@@ -69,6 +71,9 @@ internal fun JarvisApp(
     chatState: ChatState,
     chat: ChatViewModel,
     onStartVoice: () -> Unit,
+    accent: JarvisAccent,
+    appearanceError: Boolean,
+    onAccent: (JarvisAccent) -> Unit,
     memories: @Composable () -> Unit,
     devices: @Composable () -> Unit,
     internet: @Composable () -> Unit,
@@ -80,6 +85,7 @@ internal fun JarvisApp(
 
     BoxWithConstraints {
         val expanded = maxWidth >= 840.dp
+        val homeHeight = (maxHeight - if (expanded) 56.dp else 136.dp).coerceAtLeast(0.dp)
         BackHandler(destination != Destination.Home) {
             destination = if (!expanded && destination in secondaryDestinations) Destination.More else Destination.Home
         }
@@ -115,8 +121,7 @@ internal fun JarvisApp(
                             Modifier.width(216.dp).verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Wordmark()
-                            Destination.entries.filter { it != Destination.More }.forEach { item ->
+                            Destination.entries.forEach { item ->
                                 DestinationButton(item, item == destination, { destination = item }, Modifier.fillMaxWidth())
                             }
                         }
@@ -129,25 +134,19 @@ internal fun JarvisApp(
                             .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 20.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        if (!expanded) Wordmark()
                         if (current != Destination.Home) {
-                            ScreenHeading(current.label, current.description)
+                            Text(stringResource(current.label), style = MaterialTheme.typography.headlineMedium)
                         }
                         when (current) {
                             Destination.Home -> HomeScreen(
                                 homeState, animate, onAcknowledge, onRetry, chatState, onStartVoice, chat::stopVoice,
                                 chat::allowSystemRecognition,
+                                modifier = if (homeState == HomeState.Home) Modifier.heightIn(min = homeHeight) else Modifier,
                             )
                             Destination.Chat -> LocalChatScreen(chatState, chat, onStartVoice)
-                            Destination.Skills -> {
-                                NativeSkills(chatState, chat::testTool, chat::stopVoice)
-                                SkillsScreen()
-                            }
+                            Destination.Skills -> NativeSkills(chatState, chat::testTool, chat::stopVoice)
                             Destination.Devices -> devices()
-                            Destination.Memories -> {
-                                MemoriesScreen(homeState, onRetry)
-                                memories()
-                            }
+                            Destination.Memories -> memories()
                             Destination.Settings -> {
                                 SettingsScreen(animate, onAnimate = { animate = it })
                                 VoiceSettings(chatState, chat)
@@ -155,7 +154,7 @@ internal fun JarvisApp(
                                 updates()
                             }
                             Destination.Diagnostics -> DiagnosticsScreen(homeState, preview, animate, onPreview = { preview = it })
-                            Destination.More -> MoreScreen(onOpen = { destination = it })
+                            Destination.More -> MoreScreen(accent, appearanceError, onAccent, onOpen = { destination = it })
                         }
                     }
                 }
@@ -192,7 +191,7 @@ private fun DestinationButton(
     ) {
         Text(
             stringResource(destination.label),
-            color = if (active) Cyan else Steel,
+            color = if (active) MaterialTheme.colorScheme.primary else Steel,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
@@ -205,24 +204,27 @@ internal fun StateChip(state: CoreState, selected: Boolean, onClick: () -> Unit)
 }
 
 @Composable
-private fun Wordmark() {
-    Text(stringResource(R.string.app_name), color = Cyan, style = MaterialTheme.typography.titleLarge)
-}
-
-@Composable
-private fun ScreenHeading(title: Int, description: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(description), color = Steel, style = MaterialTheme.typography.bodyMedium)
+private fun MoreScreen(accent: JarvisAccent, appearanceError: Boolean, onAccent: (JarvisAccent) -> Unit, onOpen: (Destination) -> Unit) {
+    JarvisPanel {
+        Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            JarvisAccent.entries.forEach { option ->
+                FilterChip(
+                    selected = option == accent,
+                    onClick = { onAccent(option) },
+                    label = { Text(stringResource(option.label)) },
+                    leadingIcon = {
+                        Box(Modifier.width(12.dp).heightIn(min = 12.dp)
+                            .background(option.color, androidx.compose.foundation.shape.CircleShape))
+                    },
+                )
+            }
+        }
+        if (appearanceError) Text(stringResource(R.string.appearance_save_error), color = MaterialTheme.colorScheme.error)
     }
-}
-
-@Composable
-private fun MoreScreen(onOpen: (Destination) -> Unit) {
     secondaryDestinations.forEach { item ->
         JarvisPanel(onClick = { onOpen(item) }) {
             Text(stringResource(item.label), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(item.description), color = Steel)
         }
     }
 }

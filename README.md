@@ -59,7 +59,8 @@ Em Android 11 ou superior, a depuração sem fio também é possível por paream
 
 Comandos como “Jarvis, ligue a lanterna” funcionam por voz ou texto sem importar a Llama. A tela **Habilidades** oferece testes nativos individuais. [Comandos locais, contatos e validação](docs/LOCAL_COMMANDS.md)
 
-- **Microfone.** Toque em **Falar com o JARVIS** no Chat ou no Início e conceda a permissão do Android. Fale em pt-BR, observe os resultados parciais quando suportados e aguarde a resposta. Use **Parar conversa por voz** para interromper escuta, geração ou fala.
+- **Microfone.** Toque no centro do núcleo no **Início** ou em **Voz** no **Chat** e conceda a permissão do Android. No Início, acompanhe a transcrição abaixo dos anéis e toque novamente no centro para interromper. No Chat, as respostas ficam no histórico.
+- **Aparência.** Em **Mais → Cor do JARVIS**, escolha a cor dos anéis e dos destaques. A preferência é salva no aparelho.
 - **Reconhecimento e síntese.** Em **Configurações**, consulte vozes locais pt-BR e ajuste a reprodução. Se a transcrição local estiver imprecisa ou indisponível, ative **Preferir o reconhecimento do Android** e toque novamente no microfone. Esse serviço pode transmitir áudio pela internet. A rota da transcrição é diferente da inferência local do Llama.
 - **Notificações.** Em Android 13 ou superior, autorize notificações na confirmação de um lembrete. A entrega usa alarmes aproximados.
 - **Arquivos.** O seletor do Android concede acesso aos documentos escolhidos para importação e exportação. [Guia de voz](docs/VOICE_ENGINE.md) · [Ferramentas e confirmações](docs/TOOL_ENGINE.md)
