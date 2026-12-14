@@ -44,6 +44,7 @@ dependencies {
     implementation(project(":engines:automation"))
     implementation(project(":engines:internet"))
     implementation(project(":engines:update"))
+    implementation(project(":engines:desktop"))
     coreLibraryDesugaring(libs.desugar.nio)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)

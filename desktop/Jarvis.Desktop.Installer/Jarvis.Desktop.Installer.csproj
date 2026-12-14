@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+
+    <EmbeddedResource Include="../out/payload.zip" LogicalName="payload" Condition="Exists('../out/payload.zip')" />
+  </ItemGroup>
+</Project>

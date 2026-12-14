@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Jarvis.Desktop.Core/Jarvis.Desktop.Core.csproj" />
+    <ProjectReference Include="../Jarvis.Desktop.Protocol/Jarvis.Desktop.Protocol.csproj" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
+  </ItemGroup>
+</Project>

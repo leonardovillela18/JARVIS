@@ -55,6 +55,7 @@ internal enum class Destination(val label: Int) {
     Chat(R.string.nav_chat),
     Skills(R.string.nav_skills),
     Devices(R.string.nav_devices),
+    Computers(R.string.nav_computers),
     Memories(R.string.nav_memories),
     Settings(R.string.nav_settings),
     Diagnostics(R.string.nav_diagnostics),
@@ -62,7 +63,7 @@ internal enum class Destination(val label: Int) {
 }
 
 private val compactTabs = listOf(Destination.Home, Destination.Chat, Destination.Skills, Destination.More)
-private val secondaryDestinations = listOf(Destination.Devices, Destination.Memories, Destination.Settings, Destination.Diagnostics)
+private val secondaryDestinations = listOf(Destination.Computers, Destination.Devices, Destination.Memories, Destination.Settings, Destination.Diagnostics)
 
 @Composable
 internal fun JarvisApp(
@@ -157,6 +158,7 @@ internal fun JarvisApp(
                             Destination.Chat -> LocalChatScreen(chatState, chat, onStartVoice)
                             Destination.Skills -> NativeSkills(chatState, chat::testTool, chat::stopVoice)
                             Destination.Devices -> devices()
+                            Destination.Computers -> ComputersScreen()
                             Destination.Memories -> memories()
                             Destination.Settings -> {
                                 providers()

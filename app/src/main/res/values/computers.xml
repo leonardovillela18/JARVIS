@@ -1,0 +1,27 @@
+<resources>
+    <string name="nav_computers">Computadores</string>
+    <string name="pc_missing">Tailscale não instalado</string>
+    <string name="pc_vpn">Conecte a VPN do Tailscale</string>
+    <string name="pc_ready">Tailscale instalado • VPN ativa</string>
+    <string name="pc_online">Online • Identidade confirmada</string>
+    <string name="pc_offline">Offline • Verifique a rede privada e o serviço</string>
+    <string name="pc_denied">Acesso recusado. Confira o código, o prazo ou a revogação.</string>
+    <string name="pc_identity">Falha na validação TLS. Confira a identidade do computador.</string>
+    <string name="pc_invalid">Confira o endereço, o código ou se o computador já está cadastrado.</string>
+    <string name="pc_removed">Vínculo local removido</string>
+    <string name="pc_revoked">Acesso revogado no computador</string>
+    <string name="pc_storage">Falha ao processar o vínculo seguro</string>
+    <string name="pc_ip">IPv4 Tailscale do computador</string>
+    <string name="pc_code">Código de uso único</string>
+    <string name="pc_add">Adicionar computador</string>
+    <string name="pc_test">Testar conexão</string>
+    <string name="pc_remove">Desvincular deste celular</string>
+    <string name="pc_revoke">Revogar acesso</string>
+    <string name="pc_details">Ligado há %1$d min • Dispositivos autorizados e validade</string>
+    <string name="pc_hint">No computador, abra Acesso remoto e autorize um celular. Use o código em até dois minutos.</string>
+    <string name="pc_forget_hint">A chave será apagada só neste celular. Para invalidar a autorização no computador, escolha Revogar acesso enquanto estiver online.</string>
+    <string name="pc_revoke_hint">Revogar a autorização deste celular no computador e apagar a chave local?</string>
+    <string name="pc_confirm">Confirmar</string>
+    <string name="pc_cancel">Cancelar</string>
+    <string name="pc_busy">Consultando…</string>
+</resources>

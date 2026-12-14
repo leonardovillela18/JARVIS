@@ -1,5 +1,19 @@
 # Progresso
 
+## Conexão Mobile e Desktop — 14/12/2026
+
+- Adicionados Computadores, módulo desktop com esquema Room v1, pareamento presencial, canal TLS, revogação e script de configuração privada. [Configuração e roteiro em dados móveis](TAILSCALE.md).
+- `gradlew.bat --offline testDebugUnitTest :app:assembleDebug` aprovado. Relatórios de 81 testes sem falhas, incluindo módulos em cache. Avisos do kapt sobre opções de processamento. APK debug gerado sem alterar assinatura permanente ou OTA.
+- Em desktop, `.\build.ps1 -Offline` aprovado com 32 testes, incluindo TLS em loopback, falhas de autenticação, replay, expiração, revogação e conexão recusada. Instalador verificado com 415 arquivos. O cache do Gradle e o TLS do Windows exigiram execução fora do sandbox. O teste TLS passou usando a identidade CNG persistente do mesmo tipo do serviço.
+- Pendentes instalação física, firewall, comunicação Galaxy–Windows, 4G/5G e início antes do login. Sem alteração da rede local ou publicação.
+
+## JARVIS Desktop — 14/12/2026
+
+- Solução independente em C# com sete projetos. Consulte a [arquitetura](DESKTOP_ARCHITECTURE.md) e o [guia de instalação e validação](DESKTOP_SETUP.md).
+- SDK 10.0.405 local com SHA-512 conferido. O acesso restrito ao NuGet exigiu restauração autorizada com `dotnet restore -r win-x64 --source https://api.nuget.org/v3/index.json`. Corrigido NETSDK1134 ao reservar o RID para restauração e publicação dos projetos.
+- Em desktop, `.\build.ps1 -Offline` concluiu o build Release sem erros ou avisos. `dotnet run --project Jarvis.Desktop.Tests -c Release --no-build` aprovou 11 testes, incluindo métricas reais e recusa de servidor falso. `Jarvis.Desktop.SessionAgent.exe` retornou active. `Jarvis.Desktop.Installer.exe --verify` leu 415 arquivos do pacote x64.
+- Sem instalação administrativa, teste visual do WPF ou validação de ponta a ponta do serviço. Pendências físicas detalhadas no guia. Android, Gradle, assinatura e OTA ficaram fora desta execução por solicitação explícita. Sem push à main, que dispararia o workflow Android.
+
 ## Controle do YouTube por voz
 
 - O serviço de acessibilidade ativado pelo usuário responde a comandos locais no YouTube em primeiro plano. O JARVIS percorre o feed, abre o vídeo visível, solicita tela cheia e volta à lista pelos controles disponíveis no app oficial.

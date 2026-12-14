@@ -1,0 +1,7 @@
+.sdk/
+sdk.zip
+bin/
+obj/
+out/
+.cli/
+outlog.txt

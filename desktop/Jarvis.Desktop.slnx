@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="Jarvis.Desktop.Core/Jarvis.Desktop.Core.csproj" />
+  <Project Path="Jarvis.Desktop.Protocol/Jarvis.Desktop.Protocol.csproj" />
+  <Project Path="Jarvis.Desktop.Service/Jarvis.Desktop.Service.csproj" />
+  <Project Path="Jarvis.Desktop.SessionAgent/Jarvis.Desktop.SessionAgent.csproj" />
+  <Project Path="Jarvis.Desktop.UI/Jarvis.Desktop.UI.csproj" />
+  <Project Path="Jarvis.Desktop.Tests/Jarvis.Desktop.Tests.csproj" />
+  <Project Path="Jarvis.Desktop.Installer/Jarvis.Desktop.Installer.csproj" />
+</Solution>

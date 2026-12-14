@@ -1,0 +1,127 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Jarvis.Desktop.Core;
+
+public sealed class ConsoleAccess
+{
+    readonly System.Collections.Concurrent.ConcurrentDictionary<int,bool> active = new();
+    public void Notify(int session,bool unlocked)
+    {
+        if (unlocked && session > 0) active[session] = true;
+        else active.TryRemove(session,out _);
+    }
+    public bool Unlocked(int session) => active.ContainsKey(session);
+}
+
+public record Device(string Key, string Address, DateTimeOffset Expires)
+{
+    public string Id => Convert.ToHexString(SHA256.HashData(Convert.FromBase64String(Key)))[..16];
+}
+public record MobileRequest(string Operation, string Key, string Code, string Signature);
+public record MobileResponse(bool Ok, string? Computer = null, Device[]? Devices = null, long Uptime = 0);
+
+public sealed class Challenge
+{
+    public string Value { get; } = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    int consumed;
+    public bool Verify(MobileRequest request)
+    {
+        if (Interlocked.Exchange(ref consumed,1) != 0 ||
+            request is not { Operation: "pair" or "status" or "revoke", Key: { Length: <= 160 },
+                Code: { Length: <= 32 }, Signature: { Length: <= 128 } }) return false;
+        try
+        {
+            using var signer = ECDsa.Create();
+            var key = Convert.FromBase64String(request.Key);
+            signer.ImportSubjectPublicKeyInfo(key,out int used);
+            if (used != key.Length || signer.ExportParameters(false).Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value ||
+                Convert.ToBase64String(signer.ExportSubjectPublicKeyInfo()) != request.Key) return false;
+            var data = Encoding.UTF8.GetBytes($"JARVIS/1\n{Value}\n{request.Operation}\n{request.Key}\n{request.Code}");
+            return signer.VerifyData(data,Convert.FromBase64String(request.Signature),HashAlgorithmName.SHA256,
+                DSASignatureFormat.Rfc3279DerSequence);
+        }
+        catch (Exception e) when (e is FormatException or CryptographicException or ArgumentException) { return false; }
+    }
+}
+
+public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimeProvider clock, Action<string>? audit = null)
+{
+    readonly object sync = new();
+    Device[] devices = initial;
+    string? invitation;
+    DateTimeOffset deadline;
+    int attempts;
+    public static bool TailAddress(IPAddress address) =>
+        address.GetAddressBytes() is [100, >=64 and <=127, _, _];
+
+    public Device[] List()
+    {
+        lock(sync) return devices.Where(x => x.Expires > clock.GetUtcNow()).ToArray();
+    }
+
+    public bool Enabled
+    {
+        get { lock(sync) return List().Length > 0 || invitation != null && attempts > 0 && clock.GetUtcNow() < deadline; }
+    }
+
+    public string Invite(bool physicalConsole)
+    {
+        lock(sync)
+        {
+            if (!physicalConsole) throw new UnauthorizedAccessException();
+            deadline = clock.GetUtcNow().AddMinutes(2);
+            attempts = 5;
+            invitation = Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
+            return invitation;
+        }
+    }
+
+    void Commit(Device[] next)
+    {
+        save(next);
+        devices = next;
+    }
+
+    public void RevokeAll()
+    {
+        lock(sync)
+        {
+            invitation = null;
+            Commit([]);
+        }
+    }
+
+    public MobileResponse Handle(Challenge challenge, MobileRequest request, string address)
+    {
+        if (!challenge.Verify(request)) return new(false);
+        lock(sync)
+        {
+            var active = List();
+            var existing = active.FirstOrDefault(d => d.Key == request.Key && d.Address == address);
+            if (request.Operation == "pair")
+            {
+                if (invitation == null || clock.GetUtcNow() >= deadline || attempts-- <= 0 ||
+                    !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(invitation),Encoding.UTF8.GetBytes(request.Code)))
+                    return new(false);
+                invitation = null;
+                // Re-pairing the same Tailscale node replaces its previous credential.
+                Commit(active.Where(d => d.Address != address && d.Key != request.Key)
+                    .Append(new Device(request.Key,address,clock.GetUtcNow().AddDays(90))).ToArray());
+                audit?.Invoke($"Celular autorizado em {address}.");
+            }
+            else
+            {
+                if (existing == null || request.Code.Length != 0) return new(false);
+                if (request.Operation == "revoke")
+                {
+                    Commit(active.Where(d => d != existing).ToArray());
+                    audit?.Invoke($"Acesso revogado pelo celular {address}.");
+                    return new(true);
+                }
+            }
+            return new(true,Environment.MachineName,List(),Environment.TickCount64 / 1000);
+        }
+    }
+}
