@@ -7,20 +7,24 @@ namespace Jarvis.Desktop.Core;
 public sealed class ConsoleAccess
 {
     readonly System.Collections.Concurrent.ConcurrentDictionary<int,bool> active = new();
-    public void Notify(int session,bool unlocked)
+    readonly System.Collections.Concurrent.ConcurrentDictionary<int,bool> locked = new();
+    public bool Locked(int session) => locked.ContainsKey(session);
+    public void Notify(int session,bool unlocked,bool screenLocked = false)
     {
+        if (screenLocked) locked[session] = true;
+        else locked.TryRemove(session,out _);
         if (unlocked && session > 0) active[session] = true;
         else active.TryRemove(session,out _);
     }
     public bool Unlocked(int session) => active.ContainsKey(session);
 }
 
-public record Device(string Key, string Address, DateTimeOffset Expires)
+public record Device(string Key, string Address, DateTimeOffset Expires, string? Owner = null)
 {
     public string Id => Convert.ToHexString(SHA256.HashData(Convert.FromBase64String(Key)))[..16];
 }
 public record MobileRequest(string Operation, string Key, string Code, string Signature);
-public record MobileResponse(bool Ok, string? Computer = null, Device[]? Devices = null, long Uptime = 0);
+public record MobileResponse(bool Ok, string? Computer = null, Device[]? Devices = null, long Uptime = 0, string? Result = null, bool Done = false, RemoteReport? Remote = null);
 
 public sealed class Challenge
 {
@@ -29,8 +33,8 @@ public sealed class Challenge
     public bool Verify(MobileRequest request)
     {
         if (Interlocked.Exchange(ref consumed,1) != 0 ||
-            request is not { Operation: "pair" or "status" or "revoke", Key: { Length: <= 160 },
-                Code: { Length: <= 32 }, Signature: { Length: <= 128 } }) return false;
+            request is not { Operation: "pair" or "status" or "revoke" or "tool", Key: { Length: <= 160 },
+                Code: { Length: <= 96 }, Signature: { Length: <= 128 } }) return false;
         try
         {
             using var signer = ECDsa.Create();
@@ -46,11 +50,11 @@ public sealed class Challenge
     }
 }
 
-public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimeProvider clock, Action<string>? audit = null)
+public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimeProvider clock, Action<string>? audit = null, Func<Device,string,MobileResponse>? dispatch = null)
 {
     readonly object sync = new();
     Device[] devices = initial;
-    string? invitation;
+    string? invitation, owner;
     DateTimeOffset deadline;
     int attempts;
     public static bool TailAddress(IPAddress address) =>
@@ -58,7 +62,7 @@ public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimePr
 
     public Device[] List()
     {
-        lock(sync) return devices.Where(x => x.Expires > clock.GetUtcNow()).ToArray();
+        return Volatile.Read(ref devices).Where(x => x.Expires > clock.GetUtcNow()).ToArray();
     }
 
     public bool Enabled
@@ -66,12 +70,13 @@ public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimePr
         get { lock(sync) return List().Length > 0 || invitation != null && attempts > 0 && clock.GetUtcNow() < deadline; }
     }
 
-    public string Invite(bool physicalConsole)
+    public string Invite(bool physicalConsole,string? account = null)
     {
         lock(sync)
         {
             if (!physicalConsole) throw new UnauthorizedAccessException();
             deadline = clock.GetUtcNow().AddMinutes(2);
+            owner = account;
             attempts = 5;
             invitation = Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
             return invitation;
@@ -81,7 +86,7 @@ public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimePr
     void Commit(Device[] next)
     {
         save(next);
-        devices = next;
+        Volatile.Write(ref devices,next);
     }
 
     public void RevokeAll()
@@ -108,12 +113,30 @@ public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimePr
                 invitation = null;
                 // Re-pairing the same Tailscale node replaces its previous credential.
                 Commit(active.Where(d => d.Address != address && d.Key != request.Key)
-                    .Append(new Device(request.Key,address,clock.GetUtcNow().AddDays(90))).ToArray());
+                    .Append(new Device(request.Key,address,clock.GetUtcNow().AddDays(90),owner)).ToArray());
                 audit?.Invoke($"Celular autorizado em {address}.");
             }
             else
             {
-                if (existing == null || request.Code.Length != 0) return new(false);
+                if (existing == null) return new(false);
+                if (request.Operation == "tool")
+                {
+                    if (dispatch == null || !DesktopCommand.Valid(request.Code)) return new(false);
+                    var action = request.Code.Split(':')[1];
+                    audit?.Invoke($"{existing.Id} solicitou {action}.");
+                    try
+                    {
+                        var result = dispatch(existing,request.Code);
+                        audit?.Invoke($"{existing.Id} {action}: {(result.Done ? "aceito" : "não confirmado")}.");
+                        return result;
+                    }
+                    catch (Exception e)
+                    {
+                        audit?.Invoke($"{existing.Id} {action}: falha {e.GetType().Name}.");
+                        return new(true,Result:"Falha no Desktop. Efeito desconhecido.");
+                    }
+                }
+                if (request.Code.Length != 0) return new(false);
                 if (request.Operation == "revoke")
                 {
                     Commit(active.Where(d => d != existing).ToArray());
@@ -121,7 +144,7 @@ public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimePr
                     return new(true);
                 }
             }
-            return new(true,Environment.MachineName,List(),Environment.TickCount64 / 1000);
+            return new(true,Environment.MachineName,List().Select(d=>d with { Owner = null }).ToArray(),Environment.TickCount64 / 1000);
         }
     }
 }

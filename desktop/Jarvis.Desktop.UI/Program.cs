@@ -7,19 +7,29 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Jarvis.Desktop.Protocol;
 
-class Dashboard : Window
+partial class Dashboard : Window
 {
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pt-BR");
+        if (args is ["--private-network",var provider,var addresses])
+        {
+            ConfigureNetwork(provider,addresses);
+            return;
+        }
+        if (args is ["--prepare-update",var version,var digest])
+        {
+            DesktopUpdater.Prepare(version,digest);
+            return;
+        }
         new Application().Run(new Dashboard());
     }
 
     static SolidColorBrush ColorOf(string hex) => new((Color)ColorConverter.ConvertFromString("#"+hex));
     static readonly Brush Cyan = ColorOf("64E9FF"), Muted = ColorOf("A5B8C7"), PanelInk = ColorOf("111922");
     readonly string[] pages = ["Painel principal","Hardware","Dispositivos autorizados","Acesso remoto",
-        "Histórico de atividades","Segurança","Configurações"];
+        "Histórico de atividades","Segurança","Configurações","Configurar acesso"];
     readonly StackPanel body = new();
     readonly List<Button> links = [];
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
@@ -67,8 +77,11 @@ class Dashboard : Window
         layout.Children.Add(new ScrollViewer { Content = nav, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         layout.Children.Add(new ScrollViewer { Content = body, Padding = new Thickness(28),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        ShowPage(0);
+        ShowPage(7);
         Loaded += async (_,_) => await Refresh();
+        var lifetime = new CancellationTokenSource();
+        Loaded += (_,_) => _ = Task.Run(()=>Poll(lifetime.Token));
+        Closed += (_,_) => lifetime.Cancel();
         timer.Tick += async (_,_) => await Refresh();
         timer.Start();
         Closed += (_,_) => timer.Stop();
@@ -140,12 +153,24 @@ class Dashboard : Window
                 Card("Conta do serviço","LocalService • Sem acesso à área de trabalho");
                 body.Children.Add(ActionButton("Interromper serviço…",StopMonitor));
                 break;
+            case 7:
+                Setup();
+                break;
             case 6:
-                Card("Atualização automática",$"A cada {timer.Interval.TotalSeconds} segundos");
+                Card("Versão do JARVIS Desktop",Jarvis.Desktop.Core.DesktopUpdateEngine.Installed.ToString());
+                body.Children.Add(ActionButton("Verificar atualização do aplicativo…",async () => await DesktopUpdater.Check()));
+                body.Children.Add(LabelText("Aplicativos autorizados enquanto o painel estiver aberto",16,Cyan));
+                foreach (var id in new[]{"vscode","notepad"})
+                {
+                    var box = new CheckBox { Content = id, Foreground = Brushes.White, IsChecked = Allowed(id) };
+                    box.Click += (_,_) => Microsoft.Win32.Registry.SetValue(Settings,id,box.IsChecked == true ? 1 : 0);
+                    body.Children.Add(box);
+                }
+                Card("Intervalo das métricas",$"A cada {timer.Interval.TotalSeconds} segundos");
                 foreach (int seconds in new[]{5,15,60})
                     body.Children.Add(ActionButton($"{seconds} segundos",()=> {
                         timer.Interval = TimeSpan.FromSeconds(seconds);
-                        values["Atualização automática"].Text = $"A cada {seconds} segundos";
+                        values["Intervalo das métricas"].Text = $"A cada {seconds} segundos";
                     }));
                 body.Children.Add(LabelText("Válido até fechar o painel.",14,Muted));
                 break;
@@ -190,6 +215,55 @@ class Dashboard : Window
             foreach (var e in entries) Card(e.Date,e.Message);
         }
         catch (Exception) { if (current == 4) Card("Histórico indisponível","Verifique o log Aplicativo no Windows."); }
+    }
+
+    const string Settings = @"HKEY_CURRENT_USER\Software\JarvisDesktop\Programs";
+    static bool Allowed(string id) => Microsoft.Win32.Registry.GetValue(Settings,id,0) is 1;
+
+    static async Task Poll(CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(1800);
+            try { await Status.Poll(timeout.Token,action=>Execute(action,timeout.Token)); }
+            catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException) { }
+            await Task.Delay(750,token);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32")]
+    static extern bool LockWorkStation();
+
+    static byte Execute(string action,CancellationToken token)
+    {
+        try
+        {
+            if (Session().GetAwaiter().GetResult() != "Ativa" || token.IsCancellationRequested) return 3;
+            if (action == "apps") return (byte)(10+(Allowed("vscode")?1:0)+(Allowed("notepad")?2:0));
+            if (action == "lock") return (byte)(LockWorkStation()?1:0);
+            string file;
+            string args = "";
+            switch (action)
+            {
+                case "open-vscode" when Allowed("vscode"):
+                    file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"Microsoft VS Code\Code.exe");
+                    break;
+                case "open-notepad" when Allowed("notepad"):
+                    file = Path.Combine(Environment.SystemDirectory,"notepad.exe");
+                    break;
+                case "shutdown" or "restart":
+                    file = Path.Combine(Environment.SystemDirectory,"shutdown.exe");
+                    args = action == "restart" ? "/r /t 0" : "/s /t 0";
+                    break;
+                default: return 2;
+            }
+            if (!File.Exists(file)) return 2;
+            using var process = Process.Start(new ProcessStartInfo(file,args) { UseShellExecute = false, CreateNoWindow = true });
+            if (process == null || args.Length > 0 && (!process.WaitForExit(900) || process.ExitCode != 0)) return 0;
+            return 1;
+        }
+        catch (Exception) { return 0; }
     }
 
     static async Task<string> Session()

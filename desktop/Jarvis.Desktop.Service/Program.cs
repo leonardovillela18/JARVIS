@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -23,7 +23,8 @@ sealed class MonitorService : ServiceBase
 
     static void Audit(string message) => System.Diagnostics.EventLog.WriteEntry(Status.Service, message);
     protected override void OnSessionChange(SessionChangeDescription change) =>
-        console.Notify(change.SessionId,change.Reason is SessionChangeReason.SessionUnlock or SessionChangeReason.SessionLogon);
+        console.Notify(change.SessionId,change.Reason is SessionChangeReason.SessionUnlock or SessionChangeReason.SessionLogon,
+            change.Reason == SessionChangeReason.SessionLock);
 
     protected override void OnStart(string[] args)
     {
@@ -81,6 +82,11 @@ sealed class MonitorService : ServiceBase
                     byte[] request = new byte[1];
                     await pipe.ReadExactlyAsync(request,timeout.Token);
                     if (!Status.Valid(request[0])) { Audit("Solicitação inválida recusada."); continue; }
+                    if (request[0] == 4)
+                    {
+                        await network.Poll(pipe,timeout.Token);
+                        continue;
+                    }
                     if (request[0] == 2)
                     {
                         var actor = pipe.GetImpersonationUserName();

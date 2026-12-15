@@ -1,3 +1,5 @@
+!release-public.b64
+!recovery-public.b64
 .sdk/
 sdk.zip
 bin/

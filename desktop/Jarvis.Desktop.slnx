@@ -6,4 +6,5 @@
   <Project Path="Jarvis.Desktop.UI/Jarvis.Desktop.UI.csproj" />
   <Project Path="Jarvis.Desktop.Tests/Jarvis.Desktop.Tests.csproj" />
   <Project Path="Jarvis.Desktop.Installer/Jarvis.Desktop.Installer.csproj" />
+  <Project Path="Jarvis.Desktop.Release/Jarvis.Desktop.Release.csproj" />
 </Solution>

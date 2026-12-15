@@ -43,8 +43,14 @@ public record Status(string Computer, string Windows, double? Cpu, long Used, lo
     public static bool Trusted(uint state, uint expected, uint actual) =>
         state == 4 && expected != 0 && expected == actual;
 
-    public static bool Valid(byte request) => request is 1 or 2 or 3;
-    public static async Task<Status> ReadAsync(CancellationToken token, bool revoke = false, bool invite = false)
+    public static bool Valid(byte request) => request is 1 or 2 or 3 or 4;
+    public static async Task<Status> ReadAsync(CancellationToken token, bool revoke = false, bool invite = false) =>
+        System.Text.Json.JsonSerializer.Deserialize<Status>(await Exchange(token,revoke ? (byte)2 : invite ? (byte)3 : (byte)1))
+            ?? throw new InvalidDataException();
+
+    public static Task<string> Poll(CancellationToken token, Func<string,byte> execute) => Exchange(token,4,execute);
+
+    static async Task<string> Exchange(CancellationToken token, byte operation, Func<string,byte>? execute = null)
     {
         using var pipe = new NamedPipeClientStream(".", Pipe, PipeAccessRights.Read | PipeAccessRights.WriteData,
             PipeOptions.Asynchronous, System.Security.Principal.TokenImpersonationLevel.Identification, HandleInheritability.None);
@@ -52,10 +58,11 @@ public record Status(string Computer, string Windows, double? Cpu, long Used, lo
         var (state,pid) = Lookup();
         if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle,out var actual) || !Trusted(state,pid,actual))
             throw new UnauthorizedAccessException();
-        await pipe.WriteAsync(new byte[]{ revoke ? (byte)2 : invite ? (byte)3 : (byte)1 }, token);
+        await pipe.WriteAsync(new byte[]{ operation }, token);
         using var reader = new StreamReader(pipe);
         var line = await reader.ReadLineAsync(token) ?? throw new EndOfStreamException();
-        return System.Text.Json.JsonSerializer.Deserialize<Status>(line)
-            ?? throw new InvalidDataException();
+        if (execute != null && line != "-")
+            await pipe.WriteAsync(new byte[]{execute(line)},token);
+        return line;
     }
 }

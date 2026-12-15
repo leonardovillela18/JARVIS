@@ -1,4 +1,4 @@
-﻿using System.IO.Pipes;
+using System.IO.Pipes;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -10,11 +10,21 @@ using Jarvis.Desktop.Core;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
-sealed class PrivateNetwork(RegistryKey policy, Action<string> audit,ConsoleAccess console) : IDisposable
+sealed partial class PrivateNetwork(RegistryKey policy, Action<string> audit,ConsoleAccess console) : IDisposable
 {
     const string KeyName = "Jarvis.Desktop.TLS.v1";
-    readonly RemoteAccess access = new(JsonSerializer.Deserialize<Device[]>((string?)policy.GetValue("Devices") ?? "[]") ?? [],
-        next => { policy.SetValue("Devices",JsonSerializer.Serialize(next)); policy.Flush(); },TimeProvider.System,audit);
+    RemoteAccess? instance;
+    readonly object init = new();
+    RemoteAccess access
+    {
+        get
+        {
+            lock(init) return instance ??= new(
+                JsonSerializer.Deserialize<Device[]>((string?)policy.GetValue("Devices") ?? "[]") ?? [],
+                next => { policy.SetValue("Devices",JsonSerializer.Serialize(next)); policy.Flush(); },
+                TimeProvider.System,audit,Dispatch);
+        }
+    }
     X509Certificate2? cert;
     volatile string? local;
     public volatile string State = "Verificando Tailscale…";
@@ -45,7 +55,7 @@ sealed class PrivateNetwork(RegistryKey policy, Action<string> audit,ConsoleAcce
     {
         if (local == null || cert == null) throw new UnauthorizedAccessException();
         var pin = SHA256.HashData(cert.PublicKey.ExportSubjectPublicKeyInfo());
-        var secret = access.Invite(AtConsole(pipe));
+        var secret = access.Invite(AtConsole(pipe),pipe.GetImpersonationUserName());
         audit($"Pareamento aberto no console por {pipe.GetImpersonationUserName()}.");
         return Convert.ToHexString(pin)[..32] + "-" + secret;
     }

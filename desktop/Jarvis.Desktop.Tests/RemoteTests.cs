@@ -19,6 +19,14 @@ static class RemoteTests
     public static async Task Run(Action<bool,string> check)
     {
         const string phone = "100.72.1.2";
+        var here = new IPEndPoint(IPAddress.Parse("100.70.0.1"),21118);
+        var peerPhone = new IPEndPoint(IPAddress.Parse(phone),50000);
+        var observed = RemoteReport.Observe("running",21118,here.Address,peerPhone.Address,
+            [new(IPAddress.Any,21118)],[(here,peerPhone)]);
+        check(observed.Listening && observed.Transport,"Transporte do celular na porta privada");
+        var unrelated = RemoteReport.Observe("running",21118,here.Address,peerPhone.Address,
+            [new(IPAddress.Loopback,21118)],[(here,new IPEndPoint(IPAddress.Loopback,3000))]);
+        check(!unrelated.Listening && !unrelated.Transport,"Conexões de terceiros e listener local ignorados");
         var console = new ConsoleAccess();
         check(!console.Unlocked(1),"Sessão desconhecida bloqueada");
         console.Notify(1,true);
@@ -27,7 +35,12 @@ static class RemoteTests
         check(!console.Unlocked(1),"Bloqueio invalida presença");
         var clock = new TestClock();
         Device[] saved = [];
-        var access = new RemoteAccess([],items=>saved=items,clock);
+        int calls = 0;
+        var access = new RemoteAccess([],items=>saved=items,clock,dispatch:(_,payload)=>{
+            calls++;
+            return new(true,Result:"ok",Done:true,Remote:payload.EndsWith(":remote",StringComparison.Ordinal)
+                ? new RemoteReport(observed,unrelated,true) : null);
+        });
         using var signer = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         string key = Convert.ToBase64String(signer.ExportSubjectPublicKeyInfo());
         MobileRequest Sign(string nonce,string op,string code = "")
@@ -56,6 +69,10 @@ static class RemoteTests
         var code = access.Invite(true);
         check(!Send("pair","invalido"),"Código inválido");
         check(Send("pair",code) && !Send("pair",code),"Uso único");
+        var id = Guid.NewGuid().ToString("N")+":";
+        check(!Send("tool",id+"cmd") && !Send("tool",id+"open-vscode:--args") &&
+            !Send("tool",id+"shutdown","100.72.1.9") && calls == 0,"Comandos, argumentos e dispositivo indevido recusados");
+        check(Send("tool",id+"ram") && calls == 1,"Despacho assinado de RAM");
         var challenge = new Challenge();
         var signed = Sign(challenge.Value,"status");
         check(access.Handle(challenge,signed,phone).Ok && !access.Handle(challenge,signed,phone).Ok &&
@@ -77,24 +94,33 @@ static class RemoteTests
         listener.Start();
         using var timeout = new CancellationTokenSource(6000);
         var ct = timeout.Token;
-        using var client = new TcpClient();
-        await client.ConnectAsync((IPEndPoint)listener.LocalEndpoint,ct);
-        using var peer = await listener.AcceptTcpClientAsync(ct);
-        var server = RemoteChannel.Serve(peer.GetStream(),cert,access,phone,ct);
-        using var tls = new SslStream(client.GetStream(),false,(_,leaf,_,_)=>leaf?.GetCertHashString()==cert.GetCertHashString());
-        try { await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions{ TargetHost="localhost" },ct); }
-        catch { if (server.IsFaulted) await server; throw; }
-        byte[] nonce = new byte[44];
-        await tls.ReadExactlyAsync(nonce,ct);
-        var body = JsonSerializer.SerializeToUtf8Bytes(Sign(Encoding.ASCII.GetString(nonce),"pair",access.Invite(true)));
-        byte[] header = new byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(header,body.Length);
-        await tls.WriteAsync(header,ct);
-        await tls.WriteAsync(body,ct);
-        await tls.ReadExactlyAsync(header,ct);
-        var reply = new byte[BinaryPrimitives.ReadInt32BigEndian(header)];
-        await tls.ReadExactlyAsync(reply,ct);
-        check(await server && JsonSerializer.Deserialize<MobileResponse>(reply)?.Ok == true,"Pareamento TLS local");
+        async Task<MobileResponse?> Exchange(string operation,string code)
+        {
+            using var client = new TcpClient();
+            await client.ConnectAsync((IPEndPoint)listener.LocalEndpoint,ct);
+            using var peer = await listener.AcceptTcpClientAsync(ct);
+            var server = RemoteChannel.Serve(peer.GetStream(),cert,access,phone,ct);
+            using var tls = new SslStream(client.GetStream(),false,(_,leaf,_,_)=>leaf?.GetCertHashString()==cert.GetCertHashString());
+            try { await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions{ TargetHost="localhost" },ct); }
+            catch { if (server.IsFaulted) await server; throw; }
+            byte[] nonce = new byte[44];
+            await tls.ReadExactlyAsync(nonce,ct);
+            var body = JsonSerializer.SerializeToUtf8Bytes(Sign(Encoding.ASCII.GetString(nonce),operation,code));
+            byte[] header = new byte[4];
+            BinaryPrimitives.WriteInt32BigEndian(header,body.Length);
+            await tls.WriteAsync(header,ct);
+            await tls.WriteAsync(body,ct);
+            await tls.ReadExactlyAsync(header,ct);
+            var reply = new byte[BinaryPrimitives.ReadInt32BigEndian(header)];
+            await tls.ReadExactlyAsync(reply,ct);
+            return await server ? JsonSerializer.Deserialize<MobileResponse>(reply) : null;
+        }
+        check(await Exchange("pair",access.Invite(true,"conta privada")) is { Ok:true, Devices:[{Owner:null}] },"Pareamento TLS local");
+        check(await Exchange("tool",id+"ram") is { Ok:true, Done:true, Result:"ok", Devices:null, Computer:null },
+            "Resultado isolado da ferramenta via TLS");
+        check(await Exchange("tool",Guid.NewGuid().ToString("N")+":remote") is
+            { Done:true, Devices:null, Computer:null, Remote:{ RustDesk.Transport:true, Rdp.Listening:false, Home:true } },
+            "Diagnóstico remoto autenticado por TLS sem inventário do computador");
         access.RevokeAll();
         check(!Send("status") && !access.Enabled,"Bloqueio global");
         using var rejected = new TcpClient();

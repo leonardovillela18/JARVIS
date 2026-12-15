@@ -3,6 +3,8 @@
     <OutputType>Library</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../recovery-public.b64" LogicalName="desktop-recovery" />
+    <EmbeddedResource Include="../release-public.b64" LogicalName="desktop-public" />
 
   </ItemGroup>
 </Project>

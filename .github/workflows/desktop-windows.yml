@@ -1,0 +1,54 @@
+name: JARVIS Desktop Windows
+on:
+  push:
+    branches: [main]
+    paths: &desktop
+      - 'desktop/**'
+      - '.github/workflows/desktop-windows.yml'
+      - '!desktop/**/*.md'
+      - 'desktop/RELEASE_NOTES.md'
+  pull_request:
+    branches: [main]
+    paths: *desktop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-win-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    if: github.event.repository.private && vars.JARVIS_WINDOWS_FREE_BUDGET_CONFIRMED == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.405'
+      - name: Restaurar, compilar, testar e validar o instalador x64
+        shell: pwsh
+        run: ./desktop/build.ps1
+      - name: Registrar versão e checksum
+        shell: pwsh
+        run: |
+          Get-Content desktop/RELEASE_NOTES.md >> $env:GITHUB_STEP_SUMMARY
+          Get-Content desktop/out/release-*/*.sha256 >> $env:GITHUB_STEP_SUMMARY
+      - name: Guardar pacote privado para revisão
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jarvis-desktop-win-x64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            desktop/out/release-*/Jarvis.Desktop.Installer.exe
+            desktop/out/release-*/Jarvis.Desktop.Installer.exe.sha256
+            desktop/out/release-*/desktop-update.json
+            desktop/out/release-*/RELEASE_NOTES.md
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

@@ -15,7 +15,7 @@ Check(first.UsageSince(first) == null,"Intervalo zero");
 Check(new Times(100,21,31).UsageSince(first) == null,"Contadores inconsistentes");
 Check(Status.Trusted(4,123,123),"Processo registrado");
 Check(!Status.Trusted(4,123,456) && !Status.Trusted(1,123,123) && !Status.Trusted(4,0,0),"Rejeição de servidor falso ou parado");
-Check(Enumerable.Range(0,256).Where(i=>Status.Valid((byte)i)).SequenceEqual([1,2,3]),"Pedidos locais limitados");
+Check(Enumerable.Range(0,256).Where(i=>Status.Valid((byte)i)).SequenceEqual([1,2,3,4]),"Pedidos locais limitados");
 var (used,total) = Metrics.Memory();
 Check(used > 0 && total >= used,"RAM real");
 var times = Times.Read();
@@ -44,5 +44,28 @@ if (Status.Lookup().State == 0)
         Check(await fake.ReadAsync(new byte[1],deadline.Token) == 0,"Canal falso não recebe solicitação");
     }
 }
+var denied = PrivateFirewall.Excluded(["100.64.0.1","100.64.0.3"]);
+Check(denied=="0.0.0.0-100.64.0.0,100.64.0.2,100.64.0.4-255.255.255.255,::/0",
+    "Complemento dos pares bloqueia IPv4 restante e IPv6");
+Check(PrivateFirewall.Excluded([])=="*","Revogação bloqueia todas as origens");
+foreach (string invalid in new[]{"*", "127.0.0.1", "100.64.0.1,100.64.0.1", "100.80.0.1/24", "100.75.0.5,0.0.0.0"})
+{
+    try { PrivateFirewall.Peers(invalid); throw new InvalidOperationException(); }
+    catch (ArgumentException) { Check(true,"Entrada não autorizada rejeitada"); }
+}
+var testInterface = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+    .First(n=>n.OperationalStatus==System.Net.NetworkInformation.OperationalStatus.Up &&
+        n.NetworkInterfaceType!=System.Net.NetworkInformation.NetworkInterfaceType.Loopback).Name;
+dynamic memoryRule = PrivateFirewall.CreateRule("JARVIS.Test","100.64.0.2",1,1,6,3389,
+    Path.Combine(Environment.SystemDirectory,"svchost.exe"),"100.64.0.5","TermService",testInterface);
+Check((string)memoryRule.LocalPorts=="3389" && (string)memoryRule.serviceName=="TermService" &&
+    ((Array)memoryRule.Interfaces).GetValue(0)?.ToString()==testInterface,"Escopo da regra RDP em memória sem gravar firewall");
+dynamic memoryDeny = PrivateFirewall.CreateRule("JARVIS.Test.Block",denied,1,0,6,21118,null);
+Check((string)memoryDeny.LocalAddresses=="*" && (string)memoryDeny.InterfaceTypes=="All" &&
+    string.IsNullOrEmpty((string?)memoryDeny.ApplicationName),"Bloqueio cobre todas as interfaces");
+var normalized = PrivateFirewall.NormalizeRangesForTest(denied);
+Check(PrivateFirewall.Matches(normalized,denied),"Regra Windows em memória mantém os intervalos: "+normalized);
+Console.WriteLine("Firewall habilitado para configuração local: "+PrivateFirewall.FirewallReady());
 await RemoteTests.Run(Check);
+UpdateTests.Run(Check);
 Console.WriteLine($"{count} testes aprovados.");

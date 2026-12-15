@@ -3,6 +3,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Jarvis.Desktop.Core/Jarvis.Desktop.Core.csproj" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
 
     <EmbeddedResource Include="../out/payload.zip" LogicalName="payload" Condition="Exists('../out/payload.zip')" />
   </ItemGroup>

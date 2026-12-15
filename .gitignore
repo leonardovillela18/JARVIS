@@ -18,6 +18,9 @@
 *.pfx
 *.pkcs12
 *.pkcs8
+*.p8
+*.dpapi
+*.p8enc
 *.key
 *.pem
 *.token
