@@ -5,7 +5,8 @@
 - `.\gradlew.bat testDebugUnitTest :app:assembleDebug` concluído. 91 testes passaram e livePublicHttpsAndOpenMeteo foi ignorado. Regressões cobrem exposição e despacho de funções locais e diagnóstico restrito.
 - `desktop/build.ps1` e suíte Windows com 63 testes aprovados, sem erros ou avisos de compilação. actionlint no workflow Windows passou. Orçamento bloqueado confirmado pelo proprietário e variável conferida.
 - Manifesto local assinado pela chave CNG original. Instalação autorizada retornou 0. Serviço automático em LocalService ativo e 411 arquivos conferidos. Ensaio local de restauração criptografada passou, inclusive rejeição de senha incorreta. Falta backup portátil e teste independente.
-- [Configuração e testes físicos pendentes](ACEITE_1_2.md). Distribuição pública Windows não autorizada. Acompanhar Actions e conferir assinatura e manifesto da OTA após push.
+- [Configuração e testes físicos pendentes](ACEITE_1_2.md). Distribuição pública Windows não autorizada. Actions Android #18 publicou 0.1.1018. APK público verificado com apksigner e aapt, mesmo certificado da 1017, tamanho e SHA-256 conferidos contra o manifesto.
+- Windows #1 passou 63 testes e falhou no publish com MSB1008. Corrigidos os argumentos PowerShell e seleção do SDK 10. Nova execução local de desktop/build.ps1 verificou o pacote de 411 arquivos e passou 62 testes com serviço instalado (o teste de pipe simulado depende da ausência do serviço). Reexecutar somente o workflow Windows por despacho manual.
 
 ## Auditoria sem recompilação — 14/12/2026
 

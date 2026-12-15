@@ -12,7 +12,7 @@ try {
     Invoke-DotNetBuildStep run --project Jarvis.Desktop.Tests -c Release --no-build
     $stage = "out/stage-" + [guid]::NewGuid()
     foreach ($part in 'Service','SessionAgent','UI') {
-        Invoke-DotNetBuildStep publish "Jarvis.Desktop.$part" -c Release -r win-x64 --self-contained --no-restore -p:DebugType=None -p:DebugSymbols=false -o $stage
+        Invoke-DotNetBuildStep publish "Jarvis.Desktop.$part" -c Release -r win-x64 --self-contained --no-restore '-p:DebugType=None' '-p:DebugSymbols=false' -o $stage
     }
     $unsafe = Get-ChildItem -LiteralPath $stage -Recurse -File | Where-Object {
         $_.Name -match '(?i)\.(pdb|pfx|key|pem|jks|token|env|b64|secret)$|^credentials|^secrets'
@@ -22,7 +22,7 @@ try {
     $zip = Join-Path $PWD 'out/payload.zip'
     if (Test-Path $zip) { Remove-Item -LiteralPath $zip }
     [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path $stage).Path,$zip)
-    Invoke-DotNetBuildStep publish Jarvis.Desktop.Installer -c Release -r win-x64 --self-contained --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out/setup
+    Invoke-DotNetBuildStep publish Jarvis.Desktop.Installer -c Release -r win-x64 --self-contained --no-restore '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' -o out/setup
     & .\out\setup\Jarvis.Desktop.Installer.exe --verify
     if ($LASTEXITCODE) { throw 'Pacote inválido' }
     $release = "out/release-$version"
