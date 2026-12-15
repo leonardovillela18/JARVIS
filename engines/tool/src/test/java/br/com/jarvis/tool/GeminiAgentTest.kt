@@ -20,9 +20,41 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GeminiAgentTest {
+    @Test fun explicitLocalCommandNeverContactsGemini() = runTest {
+        val local = ToolDefinition("ligarLanterna", "Lanterna", localOnly = true, cloudAllowed = true) {
+            ToolResult.success("Ligada")
+        }
+        val test = agent(local) { error("Não chamar o provedor") }
+        assertEquals("Ligada", test.respond(request("Ligue a lanterna"), confirm = { false }).text)
+    }
+
+    @Test fun maliciousModelCannotCallLocalOrPrivateToolsEvenInLaterRounds() = runTest {
+        val local = ToolDefinition("local", "Local", localOnly = true, cloudAllowed = true,
+            needsConfirmation = true) { error("Ação local") }
+        val private = ToolDefinition("privado", "Privado", privateTurn = true,
+            cloudAllowed = true) { error("Ação privada") }
+        val registry = ToolRegistry(listOf(local, private))
+        assertTrue(registry.cloudFunctions(false).isEmpty())
+        assertTrue(registry.cloudFunctions(true).isEmpty())
+        val test = agent(local, private, ToolDefinition("publica", "Pública") { ToolResult.success("OK") }) { req ->
+            assertEquals(listOf("publica"), req.functions.map { it.name })
+            when (req.functionRounds.size) {
+                0 -> plan("publica")
+                1 -> plan("local", "privado")
+                else -> {
+                    assertFalse(req.allowFunctions)
+                    assertTrue(req.functionRounds.last().results.all { it.contains("PermissionDenied") })
+                    "Não autorizado." to null
+                }
+            }
+        }
+        val answer = test.respond(request("Faça as verificações"), confirm = { error("Sem aprovação") })
+        assertTrue(answer.text.contains("não está autorizada"))
+    }
+
     @Test fun receivesKnownCommandsAndConversationContextBeforeLocalRouting() = runTest {
         var executed = 0
-        val test = agent(ToolDefinition("ligarLanterna", "Lanterna", localOnly = true) {
+        val test = agent(ToolDefinition("ligarLanterna", "Lanterna") {
             executed++
             ToolResult.success("Lanterna ligada.")
         }) { request ->
@@ -101,13 +133,13 @@ class GeminiAgentTest {
         }
         val answer = test.respond(request("Faça as verificações").copy(maxToolCalls = 5), confirm = { true })
         assertEquals(1, executed)
-        assertFalse(answer.persist)
-        assertTrue(answer.text.contains("Dado pessoal"))
+        assertFalse(answer.text.contains("Dado pessoal"))
+        assertTrue(answer.text.contains("não está autorizada"))
     }
 
     @Test fun quotaBeforeExecutionFallsBackAndAfterExecutionKeepsReceipt() = runTest {
         var executed = 0
-        val torch = ToolDefinition("ligarLanterna", "Lanterna", localOnly = true) {
+        val torch = ToolDefinition("ligarLanterna", "Lanterna") {
             executed++
             ToolResult.success("Lanterna ligada.")
         }

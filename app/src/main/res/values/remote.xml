@@ -1,0 +1,28 @@
+<resources>
+    <string name="remote_title">Acesso remoto ao PC</string>
+    <string name="remote_back">Voltar</string>
+    <string name="remote_pc">Computador selecionado • %1$s</string>
+    <string name="remote_rust">RustDesk</string>
+    <string name="remote_rdp">Windows RDP</string>
+    <string name="remote_service">Serviço no Windows • %1$s</string>
+    <string name="remote_running">Em execução</string>
+    <string name="remote_stopped">Parado</string>
+    <string name="remote_absent">Não instalado</string>
+    <string name="remote_unknown">Estado indisponível</string>
+    <string name="remote_active">Conexão TCP deste celular detectada. Confirme a sessão no cliente.</string>
+    <string name="remote_idle">Sem conexão TCP deste celular na porta selecionada.</string>
+    <string name="remote_unavailable">Verifique o serviço JARVIS Desktop, a rede privada e o pareamento. Tente novamente após a inicialização.</string>
+    <string name="remote_home">O Windows Home não hospeda sessões RDP. Selecione RustDesk.</string>
+    <string name="remote_missing">Instale o cliente oficial compatível no celular.</string>
+    <string name="remote_closed">Porta padrão sem escuta no computador. Verifique a configuração do provedor.</string>
+    <string name="remote_ready">Porta em escuta no PC. A conexão e o login ainda precisam ser confirmados.</string>
+    <string name="remote_failed">Não foi possível abrir o cliente. Desbloqueie o celular e tente novamente.</string>
+    <string name="remote_opened">Abertura do cliente solicitada. A sessão é gerenciada pelo cliente.</string>
+    <string name="remote_manual">Digite o IP acima no RustDesk, na porta padrão 21118. Confira o destino e autentique-se no cliente e no Windows.</string>
+    <string name="remote_nla">Use o cliente Microsoft com autenticação de rede. Você pode entrar em uma sessão diferente do console local.</string>
+    <string name="remote_end">Para encerrar, desconecte no cliente. Para sair da conta, use Sair no Windows. Revogar o JARVIS não remove o acesso pelo Tailscale.</string>
+    <string name="remote_connect">Conectar com %1$s</string>
+    <string name="remote_refresh">Verificar novamente</string>
+    <string name="remote_version">Atualize o JARVIS Desktop para obter o diagnóstico.</string>
+    <string name="remote_unverified">Acesso bloqueado. Verifique no assistente do Desktop 1.2.0 ou posterior as regras de firewall e o IP autorizado. No RDP, confira também a autenticação em nível de rede.</string>
+</resources>

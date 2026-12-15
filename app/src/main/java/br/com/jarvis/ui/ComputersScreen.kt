@@ -47,7 +47,7 @@ internal class ComputersViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-private fun Link.label() = when (this) {
+internal fun Link.label() = when (this) {
     Link.Missing -> R.string.pc_missing
     Link.NoVpn -> R.string.pc_vpn
     Link.Ready -> R.string.pc_ready
@@ -63,6 +63,7 @@ private fun Link.label() = when (this) {
 
 @Composable
 internal fun ComputersScreen(model: ComputersViewModel = viewModel()) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, model) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { model.monitor() }
@@ -89,8 +90,11 @@ internal fun ComputersScreen(model: ComputersViewModel = viewModel()) {
     else state.result?.let { Text(stringResource(it.label())) }
     state.machines.forEach { machine ->
         HorizontalDivider()
-        Text(machine.name + " • " + machine.address, style = MaterialTheme.typography.titleMedium)
+        Text(machine.name + " • " + machine.id + " • " + machine.address, style = MaterialTheme.typography.titleMedium)
         Text(stringResource(machine.status.label()))
+        Button(onClick = { context.startActivity(RemoteActivity.intent(context, machine.id)) }) {
+            Text(stringResource(R.string.remote_title))
+        }
         if (machine.status == Link.Online) {
             Text(stringResource(R.string.pc_details, machine.uptime / 60))
             machine.devices.forEach { Text(it) }

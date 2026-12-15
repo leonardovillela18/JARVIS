@@ -14,7 +14,7 @@ class ToolRegistry(definitions: List<ToolDefinition>) {
     fun lookup(name: String): ToolDefinition? = tools[name]
 
     internal fun cloudFunctions(includeNative: Boolean) = tools.values.filter {
-        includeNative || (it.cloudAllowed && !it.localOnly && !it.privateTurn)
+        !it.localOnly && !it.privateTurn && (includeNative || it.cloudAllowed)
     }.map { tool ->
         AIFunction(tool.name, tool.description, tool.parameters.mapValues { (_, param) ->
             FunctionParameter(param.schema().getValue("type").toString(), param.description)

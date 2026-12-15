@@ -20,7 +20,7 @@
     <string name="pc_details">Ligado há %1$d min • Dispositivos autorizados e validade</string>
     <string name="pc_hint">No computador, abra Acesso remoto e autorize um celular. Use o código em até dois minutos.</string>
     <string name="pc_forget_hint">A chave será apagada só neste celular. Para invalidar a autorização no computador, escolha Revogar acesso enquanto estiver online.</string>
-    <string name="pc_revoke_hint">Revogar a autorização deste celular no computador e apagar a chave local?</string>
+    <string name="pc_revoke_hint">Revogar o vínculo JARVIS e apagar a chave local? Encerre também o cliente remoto e revogue o dispositivo no Tailscale e no provedor.</string>
     <string name="pc_confirm">Confirmar</string>
     <string name="pc_cancel">Cancelar</string>
     <string name="pc_busy">Consultando…</string>

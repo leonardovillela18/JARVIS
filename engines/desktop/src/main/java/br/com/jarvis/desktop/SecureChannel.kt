@@ -21,7 +21,7 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
 import org.json.JSONObject
 
-internal fun privateIp(value: String): Boolean {
+fun privateIp(value: String): Boolean {
     val parts = value.split('.')
     return parts.size == 4 && parts[0] == "100" && parts[1].toIntOrNull() in 64..127 &&
         parts.all { it.toIntOrNull() in 0..255 && it.toInt().toString() == it }

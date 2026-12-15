@@ -19,10 +19,77 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 enum class Link { Missing, NoVpn, Ready, Online, Offline, Denied, Identity, Invalid, Removed, Revoked, Storage }
-data class Machine(val address: String, val name: String, val status: Link, val uptime: Long = 0, val devices: List<String> = emptyList())
+data class Machine(val address: String, val name: String, val status: Link, val uptime: Long = 0, val devices: List<String> = emptyList(), val id: String = "")
 data class DesktopState(val network: Link = Link.Offline, val machines: List<Machine> = emptyList(), val result: Link? = null)
 
-class DesktopConnectionManager(private val context: Context) {
+data class RemoteEndpoint(val service: String, val listening: Boolean, val transport: Boolean, val restricted: Boolean = false)
+data class RemoteHost(
+    val link: Link,
+    val name: String = "",
+    val address: String = "",
+    val rustDesk: RemoteEndpoint? = null,
+    val rdp: RemoteEndpoint? = null,
+    val home: Boolean = false,
+)
+
+data class DesktopTarget(val id: String, val name: String)
+data class DesktopReply(val ok: Boolean, val message: String)
+
+interface DesktopGateway {
+    suspend fun targets(): List<DesktopTarget>
+    suspend fun request(id: String, action: String): DesktopReply
+}
+
+class DesktopConnectionManager(private val context: Context) : DesktopGateway {
+    private fun Computer.target() = DesktopTarget(alias.takeLast(12), name)
+
+    override suspend fun targets() = dao.all().map { it.target() }
+
+    override suspend fun request(id: String, action: String) = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val pc = dao.all().singleOrNull { it.target().id == id }
+                ?: return@withLock DesktopReply(false, "Pareamento indisponível.")
+            if (network() != Link.Ready) return@withLock DesktopReply(false, "Verifique a VPN Tailscale no celular.")
+            try {
+                currentCoroutineContext().ensureActive()
+                val payload = UUID.randomUUID().toString().replace("-", "") + ":" + action
+                val response = SecureChannel.exchange(pc, "tool", payload).second
+                val result = response.getString("Result")
+                require(result.length in 1..180 && result.none { it.isISOControl() })
+                if (!response.getBoolean("Done")) return@withLock DesktopReply(false, result)
+                DesktopReply(true, result)
+            } catch (error: Exception) {
+                DesktopReply(false, when (failure(error)) {
+                    Link.Denied -> "Pedido recusado. Verifique o pareamento e a versão do Desktop."
+                    Link.Identity -> "Não foi possível validar a identidade do computador."
+                    else -> "Sem resposta válida do Desktop. Não é possível confirmar energia ou efeito da ação."
+                })
+            }
+        }
+    }
+
+    suspend fun remoteHost(id: String): RemoteHost = withContext(Dispatchers.IO) {
+        lock.withLock {
+            try {
+                val pc = dao.all().singleOrNull { it.target().id == id }
+                    ?: return@withLock RemoteHost(Link.Removed)
+                val link = network()
+                if (link != Link.Ready) return@withLock RemoteHost(link, pc.name, pc.address)
+                currentCoroutineContext().ensureActive()
+                val code = UUID.randomUUID().toString().replace("-", "") + ":remote"
+                val reply = SecureChannel.exchange(pc, "tool", code).second
+                val report = reply.optJSONObject("Remote")
+                if (!reply.optBoolean("Done") || report == null) return@withLock RemoteHost(Link.Invalid)
+                fun endpoint(key: String) = report.getJSONObject(key).run {
+                    RemoteEndpoint(getString("Service"), getBoolean("Listening"), getBoolean("Transport"), optBoolean("Restricted", false))
+                }
+                RemoteHost(Link.Online, pc.name, pc.address, endpoint("RustDesk"), endpoint("Rdp"), report.getBoolean("Home"))
+            } catch (e: Exception) {
+                RemoteHost(failure(e))
+            }
+        }
+    }
+
     private val dao by lazy {
         Room.databaseBuilder(context, ComputerDatabase::class.java, "desktop.db").build().computers()
     }
@@ -82,7 +149,7 @@ class DesktopConnectionManager(private val context: Context) {
         SecureChannel.create(pc.alias)
         try {
             val (pin, response) = SecureChannel.exchange(pc, "pair", parts.last())
-            val machine = snapshot(address, response)
+            val machine = snapshot(address, response).copy(id = pc.target().id)
             dao.add(pc.copy(name = machine.name, pin = pin))
             mutable.value = mutable.value.copy(machines = mutable.value.machines + machine, result = Link.Online)
         } catch (e: Exception) {
@@ -103,7 +170,7 @@ class DesktopConnectionManager(private val context: Context) {
                 } catch (e: Exception) {
                     Machine(pc.address, pc.name, failure(e))
                 }
-            }
+            }.copy(id = pc.target().id)
         }
         mutable.value = mutable.value.copy(machines = list,
             result = if (target == null) null else list.find { it.address == target }?.status)

@@ -1,0 +1,8 @@
+<resources>
+    <string name="pc_lock">Bloquear a sessão em %1$s?</string>
+    <string name="pc_restart">Reiniciar %1$s agora? Salve seu trabalho antes de confirmar.</string>
+    <string name="pc_shutdown">Desligar %1$s pelo Windows agora? Salve seu trabalho antes de confirmar.</string>
+    <string name="pc_open_vscode">Abrir VS Code em %1$s?</string>
+    <string name="pc_notepad">Abrir Bloco de Notas em %1$s?</string>
+    <string name="pc_remote">Abrir a tela de acesso remoto para %1$s?</string>
+</resources>

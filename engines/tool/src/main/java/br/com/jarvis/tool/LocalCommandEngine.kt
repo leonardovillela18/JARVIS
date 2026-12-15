@@ -40,6 +40,25 @@ class LocalCommandEngine(private val elapsedNanos: () -> Long = System::nanoTime
         fun captured(pattern: String) = Regex(pattern).matchEntire(text)?.groupValues?.get(1)
         if (!text.startsWith("nao ") && Regex("\\b(?:e (?:ligue|liga|desligue|desliga|abra|abre|configure|ative|desative|ajuste)|depois)\\b")
                 .containsMatchIn(text)) return clarify("Peça uma ação de cada vez, senhor.")
+        val pc = "computador" to ToolValue.Text("unico")
+        when (text) {
+            "meu computador ja ligou", "meu computador esta ligado" -> return call("consultarEstadoComputador", pc)
+            "quanto de memoria ram meu computador esta usando" -> return call("consultarUsoRAM", pc)
+            "meu computador esta muito quente" -> return call("consultarTemperaturaPC", pc)
+            "quero acessar meu computador" -> return call("abrirAcessoRemoto", pc)
+            "desligue meu computador", "desligue o computador" -> return call("desligarComputador", pc)
+            "reinicie meu computador" -> return call("reiniciarComputador", pc)
+            "bloqueie meu computador" -> return call("bloquearComputador", pc)
+            "ligue meu computador", "ligue o computador" -> return call("ligarComputador")
+        }
+        captured("(?:abra|abrir|abre) (?:o )?(.+) no (?:meu )?(?:pc|computador)")?.let {
+            val app = when (it) {
+                "vs code", "vscode", "visual studio code" -> "vscode"
+                "bloco de notas", "notepad" -> "notepad"
+                else -> return clarify("Consulte a lista de aplicativos autorizados do computador.")
+            }
+            return call("abrirAplicativoPC", pc, "aplicativo" to ToolValue.Text(app))
+        }
         if (text in setOf("ligue", "ligar", "ligue para", "liga pra", "ligar para")) {
             waitingForContact.set(now)
             return clarify("Para quem devo ligar? Diga «para» e o nome do contato.", privateTurn = true)

@@ -20,6 +20,11 @@ import br.com.jarvis.update.UpdateStatus
 
 class JarvisApplication : Application() {
     val desktops by lazy { br.com.jarvis.desktop.DesktopConnectionManager(this) }
+    val remoteDesktop by lazy {
+        br.com.jarvis.remote.RemoteDesktopEngine(desktops::remoteHost, listOf(
+            br.com.jarvis.remote.RustDeskProvider(this), br.com.jarvis.remote.RdpProvider(this),
+        ))
+    }
     internal val assistantVoice = AssistantVoice()
     val memory by lazy { RoomMemoryRepository(this) }
     val models by lazy { ModelManager(this) }
@@ -49,7 +54,23 @@ class JarvisApplication : Application() {
             }
         }
         val registry = tools.registry(
-            SmartHomeTools(smartHome).definitions() + InternetTools(internet).definitions() + native.definitions(),
+            DesktopTools(desktops, showRemote = { id ->
+                if (toolForeground && !getSystemService(KeyguardManager::class.java).isDeviceLocked) {
+                    startActivity(br.com.jarvis.ui.RemoteActivity.intent(this, id)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                } else false
+            }) { action, pc ->
+                getString(when (action) {
+                    "lock" -> R.string.pc_lock
+                    "restart" -> R.string.pc_restart
+                    "shutdown" -> R.string.pc_shutdown
+                    "open-vscode" -> R.string.pc_open_vscode
+                    "open-notepad" -> R.string.pc_notepad
+                    "remote" -> R.string.pc_remote
+                    else -> error("Ação inválida")
+                }, pc)
+            }.definitions() + SmartHomeTools(smartHome).definitions() + InternetTools(internet).definitions() + native.definitions(),
         )
         AgentOrchestrator(
             aiEngine, registry, ToolExecutor(registry, tools.permissions(), {
