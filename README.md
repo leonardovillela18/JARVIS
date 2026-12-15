@@ -1,4 +1,12 @@
-# JARVIS para Android
+# JARVIS para Android e Windows
+
+O JARVIS Desktop para Windows x64 inclui serviço local, painel, pareamento e acesso privado ao computador. Consulte [instalação](docs/DESKTOP_SETUP.md), [rede privada](docs/TAILSCALE.md), [acesso remoto](docs/REMOTE_DESKTOP.md) e [build, assinatura e recuperação](docs/DESKTOP_RELEASES.md).
+
+O Windows tem versão e CI próprios. Execute `desktop/build.ps1` em Windows com .NET 10. Os pacotes para revisão ficam em `desktop/out/release-1.2.0/`. A atualização pelo painel exige manifesto assinado, confirmação e autorização administrativa. A publicação pública do Windows aguarda autorização separada.
+
+Comece por [Configurar acesso e testar em casa](docs/ACEITE_1_2.md). Antes de trocar de computador, faça o [backup de recuperação de assinatura](docs/RECUPERACAO_DESKTOP.md).
+
+## Android
 
 Assistente pessoal em português brasileiro, com Kotlin, Jetpack Compose e Room. O Chat usa Llama 3.2 Instruct com ExecuTorch no próprio aparelho. O app requer Android 10 ou superior. O runtime de IA requer um sistema Android de 64 bits em ARM64 ou x86-64. Voz, internet e casa inteligente têm requisitos próprios.
 

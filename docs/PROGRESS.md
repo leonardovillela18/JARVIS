@@ -1,5 +1,43 @@
 # Progresso
 
+## Desktop 1.2.0 e preparação da OTA — 14/12/2026
+
+- `.\gradlew.bat testDebugUnitTest :app:assembleDebug` concluído. 91 testes passaram e livePublicHttpsAndOpenMeteo foi ignorado. Regressões cobrem exposição e despacho de funções locais e diagnóstico restrito.
+- `desktop/build.ps1` e suíte Windows com 63 testes aprovados, sem erros ou avisos de compilação. actionlint no workflow Windows passou. Orçamento bloqueado confirmado pelo proprietário e variável conferida.
+- Manifesto local assinado pela chave CNG original. Instalação autorizada retornou 0. Serviço automático em LocalService ativo e 411 arquivos conferidos. Ensaio local de restauração criptografada passou, inclusive rejeição de senha incorreta. Falta backup portátil e teste independente.
+- [Configuração e testes físicos pendentes](ACEITE_1_2.md). Distribuição pública Windows não autorizada. Acompanhar Actions e conferir assinatura e manifesto da OTA após push.
+
+## Auditoria sem recompilação — 14/12/2026
+
+- [Relatório funcional, segurança e assinatura](AUDITORIA_JARVIS.md) e [instalação e ficha de aceite](INSTALACAO_PC.md). Código e pacotes de desenvolvimento preservados. Sem Gradle, build .NET, execução de workflow hospedado, envio de release ou instalação.
+- Executados os binários existentes Jarvis.Desktop.Tests.exe (53 aprovações), Jarvis.Desktop.SessionAgent.exe (active), Jarvis.Desktop.Installer.exe --verify (411 entradas), Jarvis.Desktop.Release.exe check-key, verify e check (chave conferida, pacote 1.1.0 válido, sem versão Windows superior). Authenticode ausente. A chave de distribuição não foi alterada.
+- Conferidos os APKs com apksigner verify --print-certs e aapt dump. Release jarvis-1017 preservada em dist/verified-release-1017, com tamanho e hash do manifesto. O APK oficial permite pareamento. A nova tela remota e o catálogo Desktop estão na árvore local. O APK debug usa certificado diferente e não configura OTA. Relatórios Android preexistentes com 88 aprovações e um ignorado.
+- Consulta de serviços, firewall, escuta TCP, UAC e adb devices. Nenhum celular conectado ou serviço JarvisDesktop, RustDesk ou Tailscale registrado. Pendentes ensaio físico móvel, login após boot, revogação, recuperação real e correção da filtragem localOnly antes da próxima OTA com controle do PC.
+- gh variable get JARVIS_WINDOWS_FREE_BUDGET_CONFIRMED retornou true. A API de faturamento recusou a consulta com o escopo disponível. Não confirmada a proteção financeira. Nenhuma alteração no GitHub. A distribuição Windows permanece sem autorização pública.
+
+## CI e atualizador Windows — 14/12/2026
+
+- Criado o [canal Desktop](DESKTOP_RELEASES.md) independente na versão 1.1.0, superior aos assemblies locais 1.0.0.0. Workflow privado com caminhos filtrados, SDK .NET 10.0.405, testes, empacotamento e artefato por um dia. O workflow Android, scripts OTA e módulo update permanecem sem alterações.
+- `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File desktop/build.ps1` concluiu restauração, build Release sem erros ou avisos e 53 testes. Foram testados TLS em loopback, seleção de versões, manifesto e pacote adulterados, troca de diretórios, falha simulada e recuperação. Instalador verificado com 411 entradas, sem PDB. Os executáveis são gerados em out/stage-*.
+- Cópia local em `desktop/out/review-1.1.0` com instalador de 138167479 bytes, SHA-256 `9B7A5E0E99D1C0E7E609F51F4A627A6CB8EE6F6C6F51B1BDE99301C30C22E0F8`, manifesto, assinatura destacada, checksum e notas. Criada chave CNG privada não exportável no perfil local. A ferramenta de release passou em check-key, sign e verify. Uma cópia com um bit alterado na assinatura foi recusada. `Publish-Desktop.ps1 -Folder desktop/out/review-1.1.0` executado apenas em verificação local. Get-AuthenticodeSignature confirmou NotSigned.
+- `dotnet run --project desktop/Jarvis.Desktop.Release -c Release -- check` consultou a distribuição real sem versão Windows mais recente. Android latest observado em jarvis-1017. `actionlint .github/workflows/desktop-windows.yml` v1.7.12, análise sintática PowerShell e `git diff --check` sem erros. `gradlew.bat testDebugUnitTest :app:assembleDebug` aprovado com 354 tarefas atualizadas em cache, relatórios com 88 aprovações e 1 teste externo ignorado.
+- A API de faturamento não permitiu consultar a franquia com o escopo atual. A execução hospedada depende de confirmar o bloqueio de gastos e definir JARVIS_WINDOWS_FREE_BUDGET_CONFIRMED. Nenhum push ou envio público. Sem execução no runner hospedado ou instalação real. Validar UAC, SmartScreen, atualização entre versões, preservação das credenciais e pares no serviço e recuperação física. Não há autorização pública Windows.
+
+## Acesso remoto ao PC — 14/12/2026
+
+- Adicionado módulo `:engines:remote-desktop`, contrato RemoteDesktopProvider, clientes independentes RustDesk e RDP, diagnóstico por vínculo autenticado e tela em Computadores. A ferramenta abrirAcessoRemoto solicita a tela após aprovação. [Guia de uso, licença e roteiro físico](REMOTE_DESKTOP.md).
+- `gradlew.bat testDebugUnitTest :app:assembleDebug` aprovado. Relatórios incluindo módulos em cache com 88 aprovações, zero falhas e um teste externo ignorado (livePublicHttpsAndOpenMeteo). Validada a recusa de destinos inválidos, revogados e em segundo plano com provedores simulados.
+- `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File desktop/build.ps1` aprovado com 37 testes e pacote verificado de 416 arquivos. Após incluir o teste de diagnóstico simulado via TLS, `dotnet build desktop/Jarvis.Desktop.slnx --no-restore` e `dotnet run --no-build --project desktop/Jarvis.Desktop.Tests` aprovados, 38 testes. `git diff --check` sem erros.
+- Windows 11 Pro, TermService parado, RDP desabilitado, sem serviços registrados para Tailscale, RustDesk ou JarvisDesktop. `adb devices` sem celular. Não houve configuração não supervisionada, instalação, mudança de firewall, teste de energia ou publicação OTA.
+- Pendente o ensaio físico desde o PC desligado até a autenticação no Windows via 5G, incluindo confirmação visual da sessão, entrada, reconexão e revogação nos clientes reais. O sinal TCP não comprova login. A tela permanece no aplicativo externo.
+
+## Ferramentas Desktop no assistente — 14/12/2026
+
+- Registradas 14 ferramentas no catálogo compartilhado. O fluxo Gemini usa as declarações e respostas nativas existentes. O celular confirma ações vinculadas ao PC selecionado. A tomada continua protegida contra desligamento. Consulte [instalação e requisitos](DESKTOP_SETUP.md).
+- `gradlew.bat testDebugUnitTest :app:assembleDebug` aprovado após corrigir conflito de recurso e recompilar o roteamento local do VS Code. Relatórios com 84 aprovações, zero falhas e uma consulta externa ignorada (`livePublicHttpsAndOpenMeteo`), incluindo tarefas em cache. APK debug gerado. Gemini e gateway simulados na integração do orquestrador.
+- `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File desktop/build.ps1` com SDK .NET 10 temporário, 35 testes aprovados, incluindo chamada assinada e troca TLS em loopback com despacho de teste. Instalador verificado com 416 arquivos.
+- `adb devices` sem aparelho conectado. Pendentes validação física com Gemini, pareamento, serviço antes do login, bloqueio, ações do painel, sensor ACPI, RDP e Home Assistant. Nenhuma ação de energia executada. Sem publicação OTA ou alteração de assinatura, banco ou canal.
+
 ## Conexão Mobile e Desktop — 14/12/2026
 
 - Adicionados Computadores, módulo desktop com esquema Room v1, pareamento presencial, canal TLS, revogação e script de configuração privada. [Configuração e roteiro em dados móveis](TAILSCALE.md).

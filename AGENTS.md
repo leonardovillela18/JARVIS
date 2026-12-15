@@ -1,5 +1,14 @@
 # Regras de desenvolvimento do JARVIS
 
+## Entrega Windows
+
+- Para mudanças em `desktop/` ou no workflow Windows, execute `desktop/build.ps1` com .NET 10 no Windows. Confira os testes, executáveis, instalador, hashes e notas. Registre resultados e limites em `docs/PROGRESS.md`. Teste o Android pelo Wrapper antes de preparar qualquer publicação.
+- Use o mesmo repositório privado. Preserve o workflow Android, a chave do APK, o OTA e a autorização Android abaixo. Todo push à main continua sujeito ao pipeline Android, inclusive alterações restritas ao Windows. Revise o conjunto completo antes do push.
+- Avance a versão Windows em `desktop/Directory.Build.props` e atualize `desktop/RELEASE_NOTES.md` antes de distribuir. Respeite a franquia gratuita. Mantenha a chave privada de assinatura fora do Git, da CI e dos binários. Nunca aceite só o checksum como prova de origem.
+- A autorização do Android não inclui distribuição pública Windows. Até haver autorização explícita, mantenha instaladores e assinaturas em revisão privada. Depois de autorizado, siga [o procedimento Desktop](docs/DESKTOP_RELEASES.md), publique apenas anexos e notas como pré-lançamento `desktop-vX.Y.Z` no JARVIS-Releases e confirme que a versão latest continua sendo Android. Não desative SmartScreen, UAC ou validação de assinatura.
+
+## Desenvolvimento e entrega Android
+
 - Use Kotlin, Gradle Kotlin DSL, Jetpack Compose e MVVM. Mantenha as versões no catálogo e execute o build pelo Wrapper.
 - Mantenha a interface em português brasileiro com textos em recursos Android. Prefira componentes que respeitem o ciclo de vida e a acessibilidade.
 - Exponha estados imutáveis com StateFlow. Deixe operações suspensas e acesso a dados nos repositórios e adaptadores. Preserve o cancelamento de coroutines.
