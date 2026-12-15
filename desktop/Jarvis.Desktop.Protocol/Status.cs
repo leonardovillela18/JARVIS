@@ -6,7 +6,7 @@ namespace Jarvis.Desktop.Protocol;
 
 public record Status(string Computer, string Windows, double? Cpu, long Used, long Total,
     Dictionary<string,long> Free, TimeSpan Uptime, string? Revoked,
-    string Network = "", string[]? Devices = null, string? Invitation = null)
+    string Network = "", string[]? Devices = null, string? Invitation = null, string? PairingError = null)
 {
     public const string Service = "JarvisDesktop";
     public const string Pipe = "JarvisDesktop.Status.v1";

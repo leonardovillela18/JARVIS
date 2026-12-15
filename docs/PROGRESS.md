@@ -1,5 +1,11 @@
 # Progresso
 
+## Correção 1.2.1 e pareamento presencial
+
+- Reproduzida ArgumentException em INetFwRules.Add no Windows 11 Pro com a DLL instalada. Guard ativo, sem pares gravados. O teste isolado rejeitou ::/0 e aceitou ::/1,8000::/1 e os intervalos IPv4 originais. A interface não executa scripts PowerShell.
+- Aplicação autorizada do código corrigido. ActiveStore confirmou Allow do serviço somente no Tailscale com origem e destino individuais e Deny complementar. Serviço indicou rede privada configurada e tailscale ping recebeu resposta do Android. Ainda é necessário validar o primeiro convite presencial e a troca TLS com o APK.
+- O campo não removia pontos no código original. Alterados teclado, validação imediata e envio. `.\gradlew.bat testDebugUnitTest :app:assembleDebug` passou com 92 aprovados, um ignorado. `desktop/build.ps1` passou 64 testes locais com o serviço instalado. Conferir a OTA assinada e o pareamento no aparelho.
+
 ## Desktop 1.2.0 e preparação da OTA — 14/12/2026
 
 - `.\gradlew.bat testDebugUnitTest :app:assembleDebug` concluído. 91 testes passaram e livePublicHttpsAndOpenMeteo foi ignorado. Regressões cobrem exposição e despacho de funções locais e diagnóstico restrito.

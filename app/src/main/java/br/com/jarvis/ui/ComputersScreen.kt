@@ -74,13 +74,19 @@ internal fun ComputersScreen(model: ComputersViewModel = viewModel()) {
     var confirm by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     Text(stringResource(state.network.label()), color = MaterialTheme.colorScheme.primary)
     Text(stringResource(R.string.pc_hint))
-    OutlinedTextField(address, { address = it.trim().take(15) }, singleLine = true,
+    val validAddress = br.com.jarvis.desktop.privateIp(address)
+    OutlinedTextField(address, { address = it.trim() }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+        isError = address.isNotEmpty() && !validAddress,
+        supportingText = {
+            Text(stringResource(if (address.isNotEmpty() && !validAddress) R.string.pc_invalid_ip else R.string.pc_ip_example))
+        },
         label = { Text(stringResource(R.string.pc_ip)) })
     OutlinedTextField(code, { code = it.take(60) }, singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         label = { Text(stringResource(R.string.pc_code)) })
-    Button(enabled = !model.busy && address.isNotBlank() && code.isNotBlank(), onClick = {
+    Button(enabled = !model.busy && validAddress && code.isNotBlank(), onClick = {
         val input = code
         val ip = address
         code = ""

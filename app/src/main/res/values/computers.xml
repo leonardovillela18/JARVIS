@@ -1,4 +1,6 @@
 <resources>
+    <string name="pc_ip_example">Digite ou cole o IPv4 Tailscale do PC com os três pontos. Exemplo 100.80.10.20</string>
+    <string name="pc_invalid_ip">IPv4 inválido. Use quatro números separados por pontos, de 100.64.0.0 a 100.127.255.255, sem porta.</string>
     <string name="nav_computers">Computadores</string>
     <string name="pc_missing">Tailscale não instalado</string>
     <string name="pc_vpn">Conecte a VPN do Tailscale</string>

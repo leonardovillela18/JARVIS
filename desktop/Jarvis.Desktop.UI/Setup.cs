@@ -43,12 +43,14 @@ partial class Dashboard
 
     static void ConfigureNetwork(string provider,string input)
     {
+        string step = "Validar instalação e privilégios";
         try
         {
             if (!PanelPath.Equals(Environment.ProcessPath,StringComparison.OrdinalIgnoreCase) ||
                 !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
                 throw new UnauthorizedAccessException();
             if (!Enum.TryParse<AccessKind>(provider,out var kind) || !Enum.IsDefined(kind)) throw new ArgumentException();
+            step = "Validar IPv4 e interface Tailscale";
             string[] peers = input=="deny" ? [] : PrivateFirewall.Peers(input);
             string? address = peers.Length==0 ? null : TailAddress(peers);
             var question = address==null ? $"Bloquear o canal {kind} para todos os dispositivos?" :
@@ -56,13 +58,22 @@ partial class Dashboard
             if (kind == AccessKind.RustDesk) question+="\nO RustDesk padrão perderá acesso aos servidores públicos e às atualizações pelo aplicativo.";
             if (kind == AccessKind.Rdp) question+="\nRDP via UDP e conexões de outros IPs serão bloqueados. Faça isso somente no console local.";
             if (!Confirm(question)) return;
+            step = "Aplicar e conferir o firewall";
             PrivateFirewall.Apply(kind,address,peers);
+            Record("Firewall configurado para " + kind + ". Pares permitidos: " + peers.Length);
             MessageBox.Show("Regras gravadas. Confira a conectividade e teste a recusa antes de deixar o PC sozinho.");
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Não foi possível confirmar as regras ({ex.GetType().Name}). Confira Tailscale, IPs, autorização e firewall. Mantenha o acesso permanente desligado.");
+            Record(step + " — " + ex);
+            MessageBox.Show($"{step}. {ex.Message} ({ex.GetType().Name}, 0x{ex.HResult:X8}). Consulte Histórico de atividades. Mantenha o acesso permanente desligado.");
         }
+    }
+
+    static void Record(string message)
+    {
+        try { EventLog.WriteEntry("JarvisDesktop",message); }
+        catch (Exception e) { MessageBox.Show($"Falha ao registrar no log Aplicativo ({e.GetType().Name})."); }
     }
 
     void Setup()

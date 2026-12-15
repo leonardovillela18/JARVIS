@@ -53,10 +53,15 @@ sealed partial class PrivateNetwork(RegistryKey policy, Action<string> audit,Con
 
     public string Invite(NamedPipeServerStream pipe)
     {
-        if (local == null || cert == null) throw new UnauthorizedAccessException();
+        if (local == null || cert == null)
+            throw new UnauthorizedAccessException($"Canal privado indisponível. {State}");
+        bool present = AtConsole(pipe);
+        if (!present)
+            throw new UnauthorizedAccessException("Sessão presencial desbloqueada não confirmada. No console físico, use Win+L, desbloqueie e tente novamente.");
         var pin = SHA256.HashData(cert.PublicKey.ExportSubjectPublicKeyInfo());
-        var secret = access.Invite(AtConsole(pipe),pipe.GetImpersonationUserName());
-        audit($"Pareamento aberto no console por {pipe.GetImpersonationUserName()}.");
+        var account = pipe.GetImpersonationUserName();
+        var secret = access.Invite(present,account);
+        audit($"Pareamento aberto no console por {account}.");
         return Convert.ToHexString(pin)[..32] + "-" + secret;
     }
 
@@ -65,6 +70,7 @@ sealed partial class PrivateNetwork(RegistryKey policy, Action<string> audit,Con
         .SelectMany(n => n.GetIPProperties().UnicastAddresses)
         .Select(a => a.Address).FirstOrDefault(RemoteAccess.TailAddress);
 
+    string? lastFailure;
     public async Task Run(CancellationToken token)
     {
         while (!token.IsCancellationRequested)
@@ -77,7 +83,9 @@ sealed partial class PrivateNetwork(RegistryKey policy, Action<string> audit,Con
             catch (Exception e)
             {
                 local = null;
-                State = $"Conexão privada indisponível ({e.GetType().Name})";
+                var failure = $"Conexão privada indisponível ({e.GetType().Name}, 0x{e.HResult:X8})";
+                if (lastFailure != failure) audit(failure + " " + e.StackTrace);
+                lastFailure = State = failure;
             }
             await Task.Delay(3000,token);
         }
@@ -101,9 +109,10 @@ sealed partial class PrivateNetwork(RegistryKey policy, Action<string> audit,Con
         cert ??= RemoteChannel.Identity(KeyName);
         local = ip.ToString();
         State = $"{ip} • Rede privada configurada";
-        if (!access.Enabled) return;
+        if (!access.Enabled) { lastFailure = null; return; }
         using var listener = new TcpListener(ip,48321) { ExclusiveAddressUse = true };
         listener.Start(8);
+        lastFailure = null;
         State = $"{ip} • Aguardando conexão privada";
         bool Allowed() => access.Enabled && ip.Equals(Adapter()) && settings!.GetValue("Local") as string == local &&
             peers.SequenceEqual(settings.GetValue("Peers") as string[] ?? []);

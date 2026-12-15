@@ -46,7 +46,9 @@ public static class PrivateFirewall
             start=n+1;
         }
         ranges.Add($"{Ip(start)}-255.255.255.255");
-        ranges.Add("::/0");
+        // INetFwRules.Add rejects ::/0 even when the in-memory setter accepts it.
+        ranges.Add("::/1");
+        ranges.Add("8000::/1");
         return string.Join(",",ranges);
     }
 
@@ -60,7 +62,8 @@ public static class PrivateFirewall
     {
         var rule = CreateRule(name,remote,direction,action,protocol,port,program,local,service);
         rules.Remove(name);
-        rules.Add(rule);
+        try { rules.Add(rule); }
+        catch (Exception ex) { throw new InvalidOperationException($"Firewall recusou a regra {name} (INetFwRules.Add, 0x{ex.HResult:X8}).",ex); }
     }
 
     internal static dynamic CreateRule(string name,string remote,int direction,int action,int protocol,
@@ -124,6 +127,8 @@ public static class PrivateFirewall
         {
             string? service = kind switch { AccessKind.Mobile => "JarvisDesktop", AccessKind.Rdp => "TermService", _ => null };
             Replace(rules,prefix+"Allow",string.Join(",",peers),In,Allow,Tcp,port,app,local,service);
+            if (!PolicyMatches(kind,local!,peers))
+                throw new InvalidOperationException("A leitura das regras não confirmou o escopo solicitado. Bloqueio mantido.");
             settings.SetValue(key,peers,RegistryValueKind.MultiString);
             settings.SetValue(kind==AccessKind.Mobile ? "Local" : kind+"Local",local!);
         }
@@ -152,6 +157,13 @@ public static class PrivateFirewall
                     path.StartsWith(RustPath+"\" ",StringComparison.OrdinalIgnoreCase) ||
                     path.StartsWith(RustPath+" ",StringComparison.OrdinalIgnoreCase))) return false;
             }
+            return PolicyMatches(kind,local,peers);
+        }
+        catch (Exception) { return false; }
+    }
+
+    internal static bool PolicyMatches(AccessKind kind,string local,string[] peers)
+    {
             dynamic policy = Com("HNetCfg.FwPolicy2");
             if (!Enabled(policy)) return false;
             bool Active(string suffix,int action,int direction,int protocol,string addresses)
@@ -164,7 +176,9 @@ public static class PrivateFirewall
                     StringComparison.OrdinalIgnoreCase)) return false;
                 if (action==Allow)
                 {
-                    if (!Matches((string)rule.LocalAddresses,local) || rule.Interfaces is not Array adapters ||
+                    string? service = kind switch { AccessKind.Mobile => "JarvisDesktop", AccessKind.Rdp => "TermService", _ => null };
+                    if (!string.Equals((string?)rule.serviceName ?? "",service ?? "",StringComparison.OrdinalIgnoreCase) ||
+                        !Matches((string)rule.LocalAddresses,local) || rule.Interfaces is not Array adapters ||
                         adapters.Length!=1 || adapters.GetValue(0)?.ToString()!="Tailscale") return false;
                 }
                 else if (rule.LocalAddresses!="*" || rule.InterfaceTypes!="All" ||
@@ -175,10 +189,8 @@ public static class PrivateFirewall
             }
             var excluded = Excluded(peers);
             return Active("Allow",Allow,In,Tcp,string.Join(",",peers)) && Active("Deny",Block,In,Tcp,excluded) &&
-                (kind==AccessKind.RustDesk ? Active("Egress",Block,Out,Any,excluded) &&
-                    Active("Program",Block,In,Any,excluded) : Active("UDP",Block,In,Udp,"*"));
-        }
-        catch (Exception) { return false; }
+                (kind==AccessKind.Mobile || (kind==AccessKind.RustDesk ? Active("Egress",Block,Out,Any,excluded) &&
+                    Active("Program",Block,In,Any,excluded) : Active("UDP",Block,In,Udp,"*")));
     }
 
     internal static bool Matches(string actual,string expected)

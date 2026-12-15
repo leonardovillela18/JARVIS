@@ -290,18 +290,20 @@ partial class Dashboard : Window
         {
             using var timeout = new CancellationTokenSource(3500);
             status = await Status.ReadAsync(timeout.Token,revoke,invite);
-            if (invite) MessageBox.Show($"{status.Network}\n\nCódigo de uso único (2 min)\n{status.Invitation}\n\nDigite apenas no JARVIS Mobile.","Pareamento presencial");
+            if (invite && string.IsNullOrEmpty(status.Invitation))
+                MessageBox.Show(status.PairingError ?? "Convite não emitido. Consulte o histórico.", "Pareamento presencial");
+            else if (invite) MessageBox.Show($"{status.Network}\n\nCódigo de uso único (2 min)\n{status.Invitation}\n\nDigite apenas no JARVIS Mobile.","Pareamento presencial");
             connection.Text = "●  Serviço ativo";
             if (revoke) MessageBox.Show("Revogação registrada.");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             status = null;
             connection.Text = Status.Lookup().State switch {
                 1 => "○  Serviço parado", 4 => "○  Canal indisponível", _ => "○  Serviço indisponível"
             };
             if (revoke) MessageBox.Show("Não foi possível confirmar a revogação.");
-            if (invite) MessageBox.Show("Confira o Tailscale e o firewall. Bloqueie o PC com Win+L e desbloqueie presencialmente antes de tentar de novo.");
+            if (invite) MessageBox.Show($"Falha no canal local com o serviço ({ex.GetType().Name}, 0x{ex.HResult:X8}). Confira o serviço e o histórico.");
         }
         try { session = await Session(); }
         catch (Exception) { session = "Indisponível"; }

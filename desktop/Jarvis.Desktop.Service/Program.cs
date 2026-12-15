@@ -94,12 +94,21 @@ sealed class MonitorService : ServiceBase
                         policy.SetValue("RevokedUtc",DateTimeOffset.UtcNow.ToString("O"));
                         Audit($"Acesso remoto revogado por {actor}.");
                     }
-                    string? invitation = request[0] == 3 ? network.Invite(pipe) : null;
+                    string? invitation = null, pairingError = null;
+                    if (request[0] == 3)
+                    {
+                        try { invitation = network.Invite(pipe); }
+                        catch (UnauthorizedAccessException ex)
+                        {
+                            pairingError = ex.Message;
+                            Audit($"Pareamento recusado. {pairingError} (0x{ex.HResult:X8}) {ex.StackTrace}");
+                        }
+                    }
                     var now = Times.Read();
                     var (used,total) = Metrics.Memory();
                     var snapshot = new Status(Environment.MachineName, Environment.OSVersion.VersionString,
                         now.UsageSince(before), used,total, Metrics.Disks(), TimeSpan.FromMilliseconds(Environment.TickCount64),
-                        policy.GetValue("RevokedUtc") as string, network.State,network.Devices,invitation);
+                        policy.GetValue("RevokedUtc") as string, network.State,network.Devices,invitation,pairingError);
                     before = now;
                     await pipe.WriteAsync(System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(snapshot)+"\n"),timeout.Token);
                     _ = await pipe.ReadAsync(request,timeout.Token);

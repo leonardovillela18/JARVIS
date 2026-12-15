@@ -5,6 +5,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChannelTest {
+    @Test fun dottedInputRequiredForPairing() {
+        assertTrue(privateIp("100.80.10.20"))
+        listOf("100801020", "100,80,10,20", "100.80.10.20.", "100.80.10.20/32", "100.80.10.20:48321")
+            .forEach { assertFalse(privateIp(it)) }
+    }
+
     @Test fun onlyCanonicalTailAddresses() {
         assertTrue(privateIp("100.64.0.1"))
         assertTrue(privateIp("100.127.255.254"))

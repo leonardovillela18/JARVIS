@@ -26,6 +26,8 @@ Check(disks.Count > 0 && disks.Values.All(v=>v>=0),"Discos locais");
 var sample = new Status("PC","Windows",42,used,total,disks,TimeSpan.FromDays(3),null);
 var copy = JsonSerializer.Deserialize<Status>(JsonSerializer.Serialize(sample));
 Check(copy?.Uptime == sample.Uptime && copy.Free.SequenceEqual(disks),"Contrato JSON");
+var refused = JsonSerializer.Deserialize<Status>(JsonSerializer.Serialize(sample with { PairingError = "Sessão não confirmada" }));
+Check(refused is { Invitation: null, PairingError: "Sessão não confirmada" }, "Recusa preserva estado do serviço e não emite convite");
 if (Status.Lookup().State == 0)
 {
     using var fake = new System.IO.Pipes.NamedPipeServerStream(Status.Pipe,
@@ -45,8 +47,10 @@ if (Status.Lookup().State == 0)
     }
 }
 var denied = PrivateFirewall.Excluded(["100.64.0.1","100.64.0.3"]);
-Check(denied=="0.0.0.0-100.64.0.0,100.64.0.2,100.64.0.4-255.255.255.255,::/0",
+Check(denied=="0.0.0.0-100.64.0.0,100.64.0.2,100.64.0.4-255.255.255.255,::/1,8000::/1",
     "Complemento dos pares bloqueia IPv4 restante e IPv6");
+Check(PrivateFirewall.Excluded(["100.80.10.20"])=="0.0.0.0-100.80.10.19,100.80.10.21-255.255.255.255,::/1,8000::/1",
+    "Par único sem prefixo IPv6 zero rejeitado por INetFwRules.Add");
 Check(PrivateFirewall.Excluded([])=="*","Revogação bloqueia todas as origens");
 foreach (string invalid in new[]{"*", "127.0.0.1", "100.64.0.1,100.64.0.1", "100.80.0.1/24", "100.75.0.5,0.0.0.0"})
 {
