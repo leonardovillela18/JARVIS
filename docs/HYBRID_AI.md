@@ -7,6 +7,8 @@
 3. **Llama local** usa o modelo já importado. **Comandos locais** dispensa modelos e chaves. Os dois modos ainda podem consultar as fontes públicas que você autorizar em **Internet**. Trocar para um modo local remove a chave ativa do armazenamento do app. O modo **OpenAI** é opcional e requer sua chave, a confirmação de custo e um projeto com acesso ao modelo. [API OpenAI](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)
 4. Use **Limite de chamadas de ferramentas por interação** para limitar o plano Gemini. Configurações mostra requisições iniciadas e tokens informados pelo provedor nesta sessão. **Memórias → Ferramentas** mostra o histórico técnico local com nome, horário e status. É possível suspender novos registros naquela sessão pelo controle em Inteligência artificial.
 
+A [Visão](VISION_ENGINE.md) reutiliza o Gemini selecionado, a credencial salva e o contador de uso. Cada envio exige revisão de uma foto e do texto, inclusive perguntas seguintes sobre a mesma foto. A análise contínua não usa a API.
+
 ## Ferramentas e fontes
 
 | Pedido de exemplo | Fonte ou execução |

@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
             val accent = JarvisAccent.entries.firstOrNull { it.id == accentColor } ?: JarvisAccent.Cyan
             JarvisTheme(accent) {
                 JarvisApp(
+                    vision = (application as JarvisApplication).vision,
                     state, model::continueToHome, model::load, chatState, chat, ::startVoice,
                     accent = accent,
                     appearanceError = appearanceError,
@@ -142,6 +143,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         val app = application as JarvisApplication
+        if (!isChangingConfigurations) app.vision.close()
         app.toolForeground = false
         app.internet.cancelPending()
         chat.declinePendingTool()

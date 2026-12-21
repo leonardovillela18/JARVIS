@@ -12,7 +12,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.flow.flow
 
-internal abstract class CloudProvider(private val endpoint: String) {
+internal abstract class CloudProvider(protected val endpoint: String) {
     protected abstract fun header(key: String): Pair<String, String>
     abstract fun payload(request: ChatRequest): JsonObject
     abstract fun decode(response: JsonObject): CloudReply
@@ -48,6 +48,15 @@ internal object GeminiAIProvider : CloudProvider(
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
 ) {
     override fun header(key: String) = "x-goog-api-key" to key
+
+    suspend fun image(key: String, transport: AITransport, question: String, jpeg: ByteArray,
+                      count: (ProviderUsage) -> Unit): GeminiImageResult {
+        val body = GeminiVisionProvider.payload(question, jpeg)
+        count(ProviderUsage(requests = 1))
+        val response = transport.post(endpoint, header(key), body)
+        count(usage(response))
+        return GeminiVisionProvider.decode(response)
+    }
 
     override fun payload(request: ChatRequest): JsonObject {
         fun message(role: String, text: String) = json("role" to role, "parts" to listOf(json("text" to text)))

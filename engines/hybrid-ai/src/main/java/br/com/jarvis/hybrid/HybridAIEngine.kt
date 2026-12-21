@@ -80,6 +80,24 @@ class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
             cloud?.shareHistory == true)
     }
 
+    suspend fun analyzeImage(question: String, jpeg: ByteArray): GeminiImageResult = withContext(Dispatchers.IO) {
+        val session = lock.withLock {
+            loadLocked()
+            cloud?.takeIf { it.provider == AIProvider.Gemini }
+        } ?: throw AIException(AIError.ProviderAuthentication)
+        GeminiAIProvider.image(session.key, transport, question, jpeg) { recordUsage(AIProvider.Gemini, it) }
+    }
+
+    private fun recordUsage(provider: AIProvider, delta: ProviderUsage) {
+        mutableUsage.update { previous ->
+            val total = previous[provider] ?: ProviderUsage()
+            previous + (provider to ProviderUsage(
+                total.requests + delta.requests, total.inputTokens + delta.inputTokens,
+                total.outputTokens + delta.outputTokens,
+            ))
+        }
+    }
+
     suspend fun testGemini() {
         if (options().provider != AIProvider.Gemini) return
         mutableGeminiDiagnostic.value = ProviderDiagnostic.Testing
@@ -112,13 +130,7 @@ class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
             AIProvider.Llama, AIProvider.Offline -> throw AIException(AIError.ModelMissing)
         }
         val generated = provider.generate(cloudRequest, session.key, transport) { delta ->
-            mutableUsage.update { previous ->
-                val total = previous[request.provider] ?: ProviderUsage()
-                previous + (request.provider to ProviderUsage(
-                    total.requests + delta.requests, total.inputTokens + delta.inputTokens,
-                    total.outputTokens + delta.outputTokens,
-                ))
-            }
+            recordUsage(request.provider, delta)
         }
         try {
             emitAll(generated)

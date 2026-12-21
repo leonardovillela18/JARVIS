@@ -180,6 +180,14 @@ class ChatViewModel(
         }
     }
 
+    fun askCamera(question: String) {
+        if (state.value.busy || question.isBlank()) return
+        generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val answer = runTurn("Pergunta visual: " + question.trim().take(480), clearDraft = false)
+            if (state.value.voice.speakTextReplies) speakResponse(answer)
+        }
+    }
+
     fun send() {
         val previous = state.value
         if (previous.busy || previous.draft.isBlank()) return

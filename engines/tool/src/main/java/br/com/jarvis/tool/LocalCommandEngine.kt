@@ -20,13 +20,17 @@ sealed interface LocalCommand {
     data object Unknown : LocalCommand
 }
 
-class LocalCommandEngine(private val elapsedNanos: () -> Long = System::nanoTime) {
+class LocalCommandEngine(private val visualActive: () -> Boolean = { false }, private val elapsedNanos: () -> Long = System::nanoTime) {
     private val waitingForContact = AtomicLong(Long.MIN_VALUE)
 
     fun interpret(input: String): LocalCommand {
         val text = normalizeCommand(input).replaceFirst(Regex("^jarvis(?:[,!:.]+\\s*|\\s+|$)"), "")
             .trimEnd('.', '?', '!').replace(Regex("(?:,? por favor)$"), "")
             .replaceFirst(Regex("^(?:por favor,? |pode |voce pode )"), "").trim()
+        fun visual(question: String): LocalCommand =
+            if (question.length !in 1..480) clarify("Faça uma pergunta visual mais curta.", privateTurn = true)
+            else call("consultarCenaVisual", "pergunta" to ToolValue.Text(question))
+        if (input.startsWith("Pergunta visual: ")) return visual(input.removePrefix("Pergunta visual: ").trim())
         val now = elapsedNanos()
         val askedAt = waitingForContact.getAndSet(Long.MIN_VALUE)
         if (text.isBlank()) return clarify("Diga o que deseja fazer, senhor.")
@@ -40,6 +44,28 @@ class LocalCommandEngine(private val elapsedNanos: () -> Long = System::nanoTime
         fun captured(pattern: String) = Regex(pattern).matchEntire(text)?.groupValues?.get(1)
         if (!text.startsWith("nao ") && Regex("\\b(?:e (?:ligue|liga|desligue|desliga|abra|abre|configure|ative|desative|ajuste)|depois)\\b")
                 .containsMatchIn(text)) return clarify("Peça uma ação de cada vez, senhor.")
+        when (text) {
+            "ativar modo maquina de combate", "ative o modo maquina de combate" -> return call("modoScannerAmbiental")
+            "voltar ao modo normal", "volte ao modo normal" -> return call("modoVisaoNormal")
+            "iniciar varredura", "inicie a varredura" -> return call("iniciarVarredura")
+            "parar varredura", "pare a varredura" -> return call("pararAnaliseAmbiente")
+            "quantas pessoas estao aqui" -> return call("contarPessoasVisiveis")
+            "identifique os objetos presentes" -> return call("consultarObjetosVisiveis")
+            "abra sua visao", "abra a visao", "ative o scanner", "abra a camera inteligente" -> return call("abrirScannerVisual")
+            "desative a visao", "feche o scanner" -> return call("fecharScannerVisual")
+            "alterne a camera", "troque a camera" -> return call("alternarCamera")
+            "ative a lanterna da camera" -> return call("ativarLanternaCamera")
+            "quais objetos estao visiveis", "o que voce ve" -> return call("consultarObjetosVisiveis")
+            "conte os objetos", "quantos objetos voce ve" -> return call("contarObjetos")
+            "analise o ambiente" -> return call("iniciarAnaliseAmbiente")
+            "pare a analise do ambiente" -> return call("pararAnaliseAmbiente")
+        }
+        captured("(?:procure|localize|encontre) (?:um |uma |o |a )?([a-z -]{2,40}?) (?:na imagem|na camera|na visao)")?.let {
+            return call("buscarObjetoVisual", "objeto" to ToolValue.Text(it))
+        }
+        if (visualActive() && Regex("^(?:encontre|localize|procure|onde esta|onde fica|quantos|quantas|identifique|qual e essa|qual e esse|leia|ler|transcreva|traduza|descreva|o que esta escrito|cancelar busca|cancele a busca)\\b").containsMatchIn(text)) {
+            return visual(text)
+        }
         val pc = "computador" to ToolValue.Text("unico")
         when (text) {
             "meu computador ja ligou", "meu computador esta ligado" -> return call("consultarEstadoComputador", pc)
@@ -156,6 +182,9 @@ class LocalCommandEngine(private val elapsedNanos: () -> Long = System::nanoTime
 
     private fun clarify(message: String, privateTurn: Boolean = false): LocalCommand =
         LocalCommand.Clarify(message, privateTurn)
+
+    internal fun visualFallback(message: String): LocalCommand =
+        if (visualActive()) interpret("Pergunta visual: " + message.trim()) else LocalCommand.Unknown
 
     private fun call(name: String, vararg arguments: Pair<String, ToolValue>) =
         LocalCommand.Execute(ToolCall(name, mapOf(*arguments)))

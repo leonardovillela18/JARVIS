@@ -14,6 +14,67 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalCommandEngineTest {
+    @Test fun visualQuestionsUsePrivateRouteOnlyInScanner() {
+        val router = RequestRouter(LocalCommandEngine(visualActive = { true }))
+        listOf("encontre uma garrafa vermelha", "onde está meu controle remoto?", "procure uma chave de carro",
+            "identifique esse objeto", "qual é essa peça mecânica?", "leia esse documento",
+            "traduza essa placa", "descreva o ambiente", "quantos carros aparecem na imagem?").forEach {
+            val local = router.route("Jarvis, $it") as LocalCommand.Execute
+            assertEquals("consultarCenaVisual", local.call.name)
+        }
+        assertEquals("consultarDolar",
+            (router.route("Qual a cotação do dólar?") as LocalCommand.Execute).call.name)
+        val explicit = router.route("Pergunta visual: abra o aplicativo mapas") as LocalCommand.Execute
+        assertEquals("consultarCenaVisual", explicit.call.name)
+        assertEquals(LocalCommand.Unknown, LocalCommandEngine().interpret("descreva o ambiente"))
+    }
+
+    @Test fun scannerRequiresApprovalAndBypassesInferenceAndHistory() = runTest {
+        var executions = 0
+        val registry = ToolRegistry(listOf(ToolDefinition(
+            "abrirScannerVisual", "Visão", localOnly = true, privateTurn = true, needsConfirmation = true,
+        ) {
+            executions++
+            ToolResult.success("Aberto")
+        }))
+        assertTrue(registry.cloudFunctions(true).isEmpty())
+        val agent = AgentOrchestrator(fakeAi { error("Não enviar comando visual à IA") }, registry,
+            ToolExecutor(registry, PermissionManager { true }, { true }), localCommands = LocalCommandEngine())
+        val command = request("Jarvis, ative o scanner.")
+        assertFalse(agent.respond(command, confirm = { false }).persist)
+        assertEquals(0, executions)
+        val accepted = agent.respond(command, confirm = { true })
+        assertFalse(accepted.persist)
+        assertEquals("Aberto", accepted.text)
+        assertEquals(1, executions)
+    }
+
+    @Test fun visionIsExplicitAndLocal() {
+        val engine = LocalCommandEngine()
+        mapOf(
+            "ativar modo máquina de combate" to "modoScannerAmbiental",
+            "voltar ao modo normal" to "modoVisaoNormal",
+            "iniciar varredura" to "iniciarVarredura",
+            "parar varredura" to "pararAnaliseAmbiente",
+            "quantas pessoas estão aqui?" to "contarPessoasVisiveis",
+            "identifique os objetos presentes" to "consultarObjetosVisiveis",
+            "abra sua visão" to "abrirScannerVisual",
+            "ative o scanner" to "abrirScannerVisual",
+            "abra a câmera inteligente" to "abrirScannerVisual",
+            "analise o ambiente" to "iniciarAnaliseAmbiente",
+            "desative a visão" to "fecharScannerVisual",
+            "troque a câmera" to "alternarCamera",
+            "ative a lanterna da câmera" to "ativarLanternaCamera",
+            "o que você vê" to "consultarObjetosVisiveis",
+            "conte os objetos" to "contarObjetos",
+            "pare a análise do ambiente" to "pararAnaliseAmbiente",
+        ).forEach { (phrase, tool) -> assertEquals(tool, engine.call("Jarvis, $phrase.").name) }
+        val search = engine.call("Jarvis, procure uma garrafa na imagem.")
+        assertEquals("buscarObjetoVisual", search.name)
+        assertEquals(ToolValue.Text("garrafa"), search.parameters["objeto"])
+        assertFalse(engine.interpret("Não abra sua visão") is LocalCommand.Execute)
+    }
+
     @Test fun homeNavigationRecognizesAnExplicitDestinationAndPreservesTheSavedAddress() {
         val engine = LocalCommandEngine()
         assertEquals("irParaCasa", engine.call("Jarvis, me levar para “casa”!").name)

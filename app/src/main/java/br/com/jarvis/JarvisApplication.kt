@@ -19,6 +19,7 @@ import br.com.jarvis.update.UpdateEngine
 import br.com.jarvis.update.UpdateStatus
 
 class JarvisApplication : Application() {
+    val vision = br.com.jarvis.vision.VisionEngine()
     val desktops by lazy { br.com.jarvis.desktop.DesktopConnectionManager(this) }
     val remoteDesktop by lazy {
         br.com.jarvis.remote.RemoteDesktopEngine(desktops::remoteHost, listOf(
@@ -70,7 +71,8 @@ class JarvisApplication : Application() {
                     "remote" -> R.string.pc_remote
                     else -> error("Ação inválida")
                 }, pc)
-            }.definitions() + SmartHomeTools(smartHome).definitions() + InternetTools(internet).definitions() + native.definitions(),
+            }.definitions() + SmartHomeTools(smartHome).definitions() + InternetTools(internet).definitions() + native.definitions() +
+                VisionCommandHandler(this, vision, aiEngine).definitions(),
         )
         AgentOrchestrator(
             aiEngine, registry, ToolExecutor(registry, tools.permissions(), {
@@ -78,7 +80,7 @@ class JarvisApplication : Application() {
             }),
             memory = memory,
             audit = { name, status -> if (aiEngine.technicalHistory.value) memory.recordTool(name, status) },
-            localCommands = LocalCommandEngine(),
+            localCommands = LocalCommandEngine(visualActive = { vision.controls.value.open }),
         )
     }
 }

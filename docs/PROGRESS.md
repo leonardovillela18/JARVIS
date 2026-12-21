@@ -1,5 +1,26 @@
 # Progresso
 
+## 21/12/2026 — Perguntas visuais com Gemini
+
+- Integração de consulta por voz e texto, localização e contagem locais, OCR embarcado, revisão do JPEG e aprovação de uso único. A foto e a pergunta anterior podem ser reaproveitadas durante o resultado. O Gemini recebe só a função de resposta visual. Ver [Visão](VISION_ENGINE.md).
+- Depois de completar os recursos, o painel e a dependência coroutines-test, `.\gradlew.bat testDebugUnitTest :app:assembleDebug --console=plain --max-workers=2` terminou com sucesso em 5 min 32 s. Dos 111 testes, 110 passaram, zero falhas e livePublicHttpsAndOpenMeteo ignorado. Os testes de protocolo usam respostas locais e cobrem função indevida, regiões inválidas, roteamento, limites, aprovação, expiração e cancelamento.
+- APK debug de 171733887 bytes, SHA-256 `2f1224edf7ad4be0a5452681457b7a91c90360852e9c0f67d19e38dc08bd3289`. AAPT confirmou br.com.jarvis e Android 10. apksigner verificou o certificado de desenvolvimento. Conferidas bibliotecas ARM64 de OCR, rostos, MediaPipe e ExecuTorch. O Gradle empacotou bibliotecas nativas sem remover símbolos.
+- `adb devices` não encontrou dispositivo. Sem teste físico, envio real ao Gemini ou consumo intencional da franquia. Validar a experiência no Galaxy A34, a resposta do modelo configurado, a autorização de cada imagem, as caixas e a instalação OTA. Notas preparadas. Workflow, versão crescente e assinatura permanente preservados, sem publicação nesta etapa.
+
+## 21/12/2026 — HUD da Visão
+
+- Dois modos sobre a câmera real, seleção de categoria, confiança e posição, painel de contagens, histórico efêmero, comandos privados e animações no Canvas. [Uso e roteiro físico](VISION_ENGINE.md).
+- `.\gradlew.bat testDebugUnitTest :app:assembleDebug --console=plain --max-workers=2` passou. Dos 103 testes, 102 passaram, nenhum falhou e livePublicHttpsAndOpenMeteo ficou ignorado. Foram testados os comandos, o filtro, as contagens sem duplicar rostos, a projeção normalizada, a expiração do histórico e a separação de etiquetas.
+- AAPT confirmou br.com.jarvis e API mínima 29. APK debug de 129113818 bytes com assinatura Android Debug verificada por apksigner, EfficientDet e bibliotecas ARM64 presentes. As notas OTA estão preparadas, sem envio ou publicação. Versão e assinatura de distribuição continuam no workflow existente.
+- ADB sem dispositivo conectado. O alinhamento físico, o visual da HUD, o áudio, a fluidez e a autonomia no A34 5G permanecem sem validação.
+
+## 21/12/2026 — JARVIS Vision Engine
+
+- Adicionado `:engines:vision`, com CameraX, MediaPipe, ML Kit embarcado e oito ferramentas privadas de voz e texto. Ver [operação, modelo e aceite físico](VISION_ENGINE.md).
+- Após corrigir os recursos e a dependência camera-lifecycle, `.\gradlew.bat testDebugUnitTest :app:assembleDebug --console=plain --max-workers=2` concluiu com sucesso no Windows e JDK 17. Dos 98 testes, 97 aprovados, zero falhas e apenas livePublicHttpsAndOpenMeteo ignorado. Inclui testes de IDs, cadência adaptativa, estado, frases, confirmação e privacidade.
+- APK debug de 129107582 bytes. AAPT confirmou br.com.jarvis e minSdk 29. Modelo, licença e bibliotecas ARM64 conferidos. O APK local usa assinatura debug e versão de desenvolvimento. As notas estão preparadas. A versão crescente e a assinatura permanente ficam no pipeline Android existente. Sem publicação nesta etapa.
+- `adb devices` sem aparelho. Permanecem pendentes a validação de câmera e inferência no Galaxy A34 5G, desempenho, rotação, voz, permissões, bateria e instalação OTA sobre a versão anterior. Sem alterações no Windows ou nos workflows.
+
 ## Correção 1.2.1 e pareamento presencial
 
 - Reproduzida ArgumentException em INetFwRules.Add no Windows 11 Pro com a DLL instalada. Guard ativo, sem pares gravados. O teste isolado rejeitou ::/0 e aceitou ::/1,8000::/1 e os intervalos IPv4 originais. A interface não executa scripts PowerShell.

@@ -1,5 +1,14 @@
 # JARVIS para Android
 
+- Em Visão, toque em **Perguntar** ou use a voz para localizar e contar objetos ou ler textos no aparelho.
+- Para perguntas sobre cores, peças, traduções e cenas, revise a foto e a pergunta antes de autorizar cada envio ao Gemini. Os marcadores ficam na foto analisada. Para mudar de cena, volte à câmera.
+
+- No modo Normal da Visão, escolha **Buscar objeto** ou diga “Jarvis, procure uma garrafa na imagem”. A tela indica a posição e a confiança da detecção.
+- Toque no nome do modo ou diga “Jarvis, iniciar varredura” para abrir **Máquina de combate**, o scanner ambiental informativo. Consulte as contagens e as categorias recentes ou pergunte “Jarvis, quantas pessoas estão aqui?”.
+
+- Abra Visão ou diga “Jarvis, ative o scanner”. Autorize a câmera para analisar objetos e rostos no aparelho. A análise contínua fica no aparelho.
+- Troque a câmera, ajuste o zoom, use a lanterna traseira e pergunte “O que você vê?”. As detecções podem falhar. Pausar a análise mantém a prévia. Fechar encerra a câmera.
+
 - O campo IPv4 em Computadores facilita a digitação dos pontos, valida o endereço Tailscale antes de enviar e preserva o código enquanto o endereço estiver incorreto.
 
 - Em Computadores, pareie o celular com o JARVIS Desktop pelo Tailscale e consulte o estado do PC, hardware, CPU, RAM, discos, tempo ligado e temperatura quando disponível.

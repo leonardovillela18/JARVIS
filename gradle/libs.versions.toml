@@ -15,6 +15,12 @@ desugar = "2.1.5"
 work = "2.10.5"
 
 [libraries]
+camera-lifecycle = "androidx.camera:camera-lifecycle:1.4.2"
+camera-view = "androidx.camera:camera-view:1.4.2"
+camera-camera2 = "androidx.camera:camera-camera2:1.4.2"
+vision-media = "com.google.mediapipe:tasks-vision:0.10.26"
+vision-ocr = "com.google.mlkit:text-recognition:16.0.1"
+vision-face = "com.google.mlkit:face-detection:16.1.7"
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 apksig = { module = "com.android.tools.build:apksig", version.ref = "agp" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }

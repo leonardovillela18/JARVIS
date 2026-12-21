@@ -34,6 +34,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":engines:vision"))
     implementation(project(":engines:memory"))
     implementation(project(":engines:ai"))
     implementation(project(":engines:hybrid-ai"))

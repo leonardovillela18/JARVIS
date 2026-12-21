@@ -98,6 +98,7 @@ internal fun ToolApprovalDialog(approval: ToolApproval, onDecision: (ToolApprova
 }
 
 private val String.confirmLabel: Int get() = when (this) {
+    "modoScannerAmbiental", "iniciarVarredura", "abrirScannerVisual", "iniciarAnaliseAmbiente" -> br.com.jarvis.vision.R.string.vision_privacy
     "abrirAplicativo" -> R.string.tool_open
     "ajustarVolume" -> R.string.tool_volume
     "consultarMemoria" -> R.string.tool_read_memory

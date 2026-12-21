@@ -1,6 +1,7 @@
 package br.com.jarvis.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -67,6 +68,7 @@ private val secondaryDestinations = listOf(Destination.Computers, Destination.De
 
 @Composable
 internal fun JarvisApp(
+    vision: br.com.jarvis.vision.VisionEngine,
     homeState: HomeState,
     onAcknowledge: () -> Unit,
     onRetry: () -> Unit,
@@ -95,6 +97,15 @@ internal fun JarvisApp(
         }
     }
 
+    val scanner by vision.controls.collectAsStateWithLifecycle()
+    if (scanner.open) {
+        br.com.jarvis.vision.VisionScreen(vision, chatState.voice.phase == br.com.jarvis.VoicePhase.Listening,
+            chatState.busy, chat::askCamera) {
+            if (chatState.voice.phase == br.com.jarvis.VoicePhase.Idle) onStartVoice() else chat.stopVoice()
+        }
+        return
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(Abyss)) {
         val expanded = maxWidth >= 840.dp
         val homeHeight = (maxHeight - if (expanded) 56.dp else 136.dp).coerceAtLeast(0.dp)
@@ -113,6 +124,9 @@ internal fun JarvisApp(
                                 modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                             ) {
+                                TextButton(onClick = vision::open, modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(br.com.jarvis.vision.R.string.vision_title))
+                                }
                                 compactTabs.forEach { tab ->
                                     DestinationButton(tab, tab == activeTab, { destination = tab }, Modifier.weight(1f))
                                 }
@@ -133,6 +147,9 @@ internal fun JarvisApp(
                             Modifier.width(216.dp).verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            TextButton(onClick = vision::open) {
+                                Text(stringResource(br.com.jarvis.vision.R.string.vision_title))
+                            }
                             Destination.entries.forEach { item ->
                                 DestinationButton(item, item == destination, { destination = item }, Modifier.fillMaxWidth())
                             }

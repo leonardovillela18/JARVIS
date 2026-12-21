@@ -1,0 +1,169 @@
+<resources>
+    <string name="query_identity">Posso descrever a cena, mas não identificar pessoas.</string>
+    <string name="query_title">Perguntar</string>
+    <string name="query_photo">Foto da consulta</string>
+    <string name="query_hint">O que deseja saber sobre a imagem?</string>
+    <string name="query_local">Analisando no aparelho…</string>
+    <string name="query_review">Revisar envio ao Gemini</string>
+    <string name="query_sending">Enviando uma foto ao Gemini…</string>
+    <string name="query_result">Resultado da foto • Gemini</string>
+    <string name="query_device">Resultado local</string>
+    <string name="query_send">Enviar uma vez</string>
+    <string name="query_consent">Autorizo o envio desta foto e do texto exibido ao Google Gemini, inclusive documentos, credenciais ou dados sensíveis visíveis. Posso cancelar e enquadrar outra cena.</string>
+    <string name="query_cancel">Cancelar</string>
+    <string name="query_again">Perguntar sobre a foto</string>
+    <string name="query_back">Voltar à câmera</string>
+    <string name="query_begin">Iniciando análise visual, senhor.</string>
+    <string name="query_failure">Não consegui analisar a imagem. Confira a conexão e a configuração do Gemini.</string>
+    <string name="query_cancelled">Consulta visual cancelada.</string>
+    <string name="query_limit">Limite de consultas visuais atingido. Até quatro envios por minuto e vinte por execução do aplicativo.</string>
+    <string name="query_no_text">Não consegui ler o texto. Aproxime a câmera e melhore a iluminação.</string>
+    <string name="query_configure">Essa consulta precisa do Gemini. Selecione o Gemini em Inteligência artificial.</string>
+    <string name="query_missing">Ainda não consegui localizar o objeto. Experimente movimentar a câmera lentamente.</string>
+    <string name="query_found">Encontrei %1$s %2$s da imagem, senhor.</string>
+    <string name="query_count">Contagem de %1$s neste quadro: %2$d.</string>
+    <string-array name="query_locations">
+        <item>à esquerda</item>
+        <item>no centro</item>
+        <item>à direita</item>
+    </string-array>
+    <string name="vision_normal">Normal</string>
+    <string name="vision_survey">Máquina de combate</string>
+    <string name="vision_search">Buscar objeto</string>
+    <string name="vision_unknown">Categoria não reconhecida. Selecione uma na lista da Visão.</string>
+    <string name="vision_seeking">Buscando %1$s</string>
+    <string name="vision_people">Pessoas</string>
+    <string name="vision_people_count">Pessoas detectadas neste quadro: %1$d.</string>
+    <string name="vision_animals">Animais</string>
+    <string name="vision_objects">Objetos</string>
+    <string name="vision_recent">Recentes</string>
+    <string name="vision_clear">Limpar busca</string>
+    <string name="vision_listening">Ouvindo</string>
+    <string name="vision_processing">IA local</string>
+    <string name="vision_filter">Filtrar categorias</string>
+    <string name="vision_score">%1$s · %2$d%% · %3$s</string>
+    <string-array name="vision_positions">
+        <item>esquerda</item>
+        <item>centro</item>
+        <item>direita</item>
+    </string-array>
+    <string name="vision_title">Visão</string>
+    <string name="vision_face">rosto</string>
+    <string name="vision_allow">Autorizar câmera</string>
+    <string name="vision_privacy">A câmera analisa imagens neste aparelho enquanto a Visão está aberta. Somente consultas confirmadas enviam uma foto ao Gemini. O JARVIS não grava as imagens.</string>
+    <string name="vision_close">Fechar</string>
+    <string name="vision_switch">Inverter</string>
+    <string name="vision_torch">Lanterna</string>
+    <string name="vision_off">Apagar</string>
+    <string name="vision_stop">Pausar análise</string>
+    <string name="vision_start">Analisar</string>
+    <string name="vision_voice">Voz</string>
+    <string name="vision_active">Câmera ativa • Local</string>
+    <string name="vision_wait">Aguardando câmera</string>
+    <string name="vision_hot">Análise suspensa por calor</string>
+    <string name="vision_analysis_error">Falha na análise local</string>
+    <string name="vision_error">Câmera indisponível</string>
+    <string name="vision_pending">Sem análise recente</string>
+    <string name="vision_metrics">%1$.1f FPS • %2$d ms • %3$s</string>
+    <string name="vision_zoom">Zoom</string>
+    <string name="vision_ready">Visão aberta. Autorize a câmera se necessário.</string>
+    <string name="vision_closed">Visão fechada.</string>
+    <string name="vision_needed">Abra a Visão primeiro.</string>
+    <string name="vision_changed">Troca de câmera solicitada.</string>
+    <string name="vision_light">Lanterna solicitada na câmera traseira.</string>
+    <string name="vision_paused">Análise pausada.</string>
+    <string name="vision_empty">Nenhum objeto detectado neste quadro.</string>
+    <string name="vision_count">Objetos detectados, sem contar rostos: %1$d.</string>
+    <string-array name="vision_labels">
+        <item>pessoa</item>
+        <item>bicicleta</item>
+        <item>carro</item>
+        <item>moto</item>
+        <item>avião</item>
+        <item>ônibus</item>
+        <item>trem</item>
+        <item>caminhão</item>
+        <item>barco</item>
+        <item>semáforo</item>
+        <item>hidrante</item>
+        <item>objeto</item>
+        <item>placa de pare</item>
+        <item>parquímetro</item>
+        <item>banco</item>
+        <item>pássaro</item>
+        <item>gato</item>
+        <item>cachorro</item>
+        <item>cavalo</item>
+        <item>ovelha</item>
+        <item>vaca</item>
+        <item>elefante</item>
+        <item>urso</item>
+        <item>zebra</item>
+        <item>girafa</item>
+        <item>objeto</item>
+        <item>mochila</item>
+        <item>guarda-chuva</item>
+        <item>objeto</item>
+        <item>objeto</item>
+        <item>bolsa</item>
+        <item>gravata</item>
+        <item>mala</item>
+        <item>disco</item>
+        <item>esquis</item>
+        <item>snowboard</item>
+        <item>bola</item>
+        <item>pipa</item>
+        <item>taco de beisebol</item>
+        <item>luva de beisebol</item>
+        <item>skate</item>
+        <item>prancha</item>
+        <item>raquete</item>
+        <item>garrafa</item>
+        <item>objeto</item>
+        <item>taça</item>
+        <item>copo</item>
+        <item>garfo</item>
+        <item>faca</item>
+        <item>colher</item>
+        <item>tigela</item>
+        <item>banana</item>
+        <item>maçã</item>
+        <item>sanduíche</item>
+        <item>laranja</item>
+        <item>brócolis</item>
+        <item>cenoura</item>
+        <item>cachorro-quente</item>
+        <item>pizza</item>
+        <item>rosquinha</item>
+        <item>bolo</item>
+        <item>cadeira</item>
+        <item>sofá</item>
+        <item>vaso de planta</item>
+        <item>cama</item>
+        <item>objeto</item>
+        <item>mesa</item>
+        <item>objeto</item>
+        <item>objeto</item>
+        <item>vaso sanitário</item>
+        <item>objeto</item>
+        <item>TV</item>
+        <item>notebook</item>
+        <item>mouse</item>
+        <item>controle remoto</item>
+        <item>teclado</item>
+        <item>celular</item>
+        <item>micro-ondas</item>
+        <item>forno</item>
+        <item>torradeira</item>
+        <item>pia</item>
+        <item>geladeira</item>
+        <item>objeto</item>
+        <item>livro</item>
+        <item>relógio</item>
+        <item>vaso</item>
+        <item>tesoura</item>
+        <item>urso de pelúcia</item>
+        <item>secador</item>
+        <item>escova de dentes</item>
+    </string-array>
+</resources>

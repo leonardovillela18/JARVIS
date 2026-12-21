@@ -16,7 +16,7 @@ internal class RequestRouter(private val native: LocalCommandEngine?) {
                 .takeLast(value.count { it == ' ' } + 1).joinToString(" ")
             return LocalCommand.Execute(ToolCall(name, mapOf(arg to ToolValue.Text(originalArgument))))
         }
-        return LocalCommand.Unknown
+        return native?.visualFallback(message) ?: LocalCommand.Unknown
     }
 
     private companion object {
