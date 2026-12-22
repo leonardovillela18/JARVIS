@@ -1,5 +1,12 @@
 # JARVIS Vision Engine
 
+## Códigos e documentos
+
+Com a câmera aberta, use **Perguntar** ou a voz e diga “leia o QR Code”, “leia o código de barras” ou “leia o texto”. A captura local consulta ML Kit Barcode Scanning ou OCR latino. O primeiro código com conteúdo aparece na tela. Só há ação de abrir para HTTPS sem credenciais, mediante revisão e confirmação. Nenhum código executa um comando automaticamente.
+
+Após OCR, confira os dados antes de copiar, ouvir, salvar como nota ou compartilhar pelo seletor do Android. O PDF contém uma página com a imagem amostrada, sem correção de perspectiva. Escolha o destino pelo seletor. A soma usa os valores reconhecidos em notação brasileira, exibindo as parcelas. O total impresso pode ser contado novamente. A leitura de números inclui datas e identificadores. Verifique a seleção visualmente. A tradução usa a mesma foto e o fluxo de revisão do Gemini. A câmera não grava a prévia em segundo plano.
+
+
 Em **Visão**, autorize a câmera quando solicitado. A tela usa a traseira inicialmente. Use Inverter para trocar a lente, o controle de zoom para aproximar e Lanterna na traseira com flash. O foco contínuo fica a cargo do CameraX e do aparelho. Pausar análise mantém a prévia. Fechar ou Voltar encerra a sessão. Sair do primeiro plano interrompe a captura.
 
 O botão Voz usa o mesmo reconhecimento do Início. A opção de reconhecimento do Android pode transmitir áudio conforme as configurações existentes. A prévia e a detecção contínua ficam no aparelho. O envio de uma foto ao Gemini exige confirmação em cada consulta. Os comandos de abertura pedem confirmação antes de exibir a tela, inclusive se o Android já tiver autorizado a câmera.

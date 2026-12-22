@@ -10,6 +10,8 @@ Comece por [Configurar acesso e testar em casa](docs/ACEITE_1_2.md). Antes de tr
 
 Assistente pessoal em português brasileiro, com Kotlin, Jetpack Compose e Room. O Chat usa Llama 3.2 Instruct com ExecuTorch no próprio aparelho. O app requer Android 10 ou superior. O runtime de IA requer um sistema Android de 64 bits em ARM64 ou x86-64. Voz, internet e casa inteligente têm requisitos próprios.
 
+Em **Mais → Organização**, configure seu perfil, registre tarefas e notas, consulte compras e edite rotinas. Experimente “Quanto é 35% de 312 reais?” e “Adicione leite e pão à lista de compras” pelo Chat ou microfone. Veja [comandos, restrições e validação da expansão](docs/ORGANIZATION.md) e [voz no Galaxy A34](docs/VOICE_ENGINE.md).
+
 ## 1. Preparar o VS Code no Windows
 
 1. Instale o VS Code e um [JDK 17](https://learn.microsoft.com/java/openjdk/download). Defina `JAVA_HOME` como a raiz do JDK e inclua `%JAVA_HOME%\bin` no PATH.

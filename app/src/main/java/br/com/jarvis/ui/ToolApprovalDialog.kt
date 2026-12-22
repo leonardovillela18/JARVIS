@@ -32,7 +32,8 @@ import br.com.jarvis.tool.ToolPermission
 import br.com.jarvis.tool.ToolValue
 
 @Composable
-internal fun ToolApprovalDialog(approval: ToolApproval, onDecision: (ToolApproval, Boolean) -> Unit) {
+internal fun ToolApprovalDialog(approval: ToolApproval, onDecision: (ToolApproval, Boolean) -> Unit,
+                                cancelVoice: @Composable () -> Unit) {
     val context = LocalContext.current
     val permissions = buildList {
         if (Build.VERSION.SDK_INT >= 33 && ToolPermission.Notifications in approval.permissions) {
@@ -54,6 +55,7 @@ internal fun ToolApprovalDialog(approval: ToolApproval, onDecision: (ToolApprova
         title = { Text(stringResource(R.string.tool_confirm_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                cancelVoice()
                 Text(approval.message ?: stringResource(approval.call.name.confirmLabel))
                 if (approval.message == null) approval.call.parameters.forEach { (name, value) ->
                     val text = when (value) {
@@ -104,6 +106,7 @@ private val String.confirmLabel: Int get() = when (this) {
     "consultarMemoria" -> R.string.tool_read_memory
     "salvarMemoria" -> R.string.tool_save_memory
     "criarLembrete" -> R.string.tool_reminder
+    "prepararComputador" -> R.string.org_pc_confirm
     "ligarComputador" -> R.string.smart_start
     "consultarEstadoTomada" -> R.string.smart_refresh
     "consultarConsumo" -> R.string.smart_consumption

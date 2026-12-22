@@ -35,7 +35,7 @@ public static class RemoteChannel
         byte[] header = new byte[4];
         await tls.ReadExactlyAsync(header,token);
         int length = BinaryPrimitives.ReadInt32BigEndian(header);
-        if (length is <= 0 or > 1024) return false;
+        if (length is <= 0 or > 150000) return false;
         var body = new byte[length];
         await tls.ReadExactlyAsync(body,token);
         var request = JsonSerializer.Deserialize<MobileRequest>(body);

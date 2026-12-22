@@ -1,6 +1,6 @@
 # Tool Engine
 
-O Chat, por texto ou voz, envia o comando ao `AgentOrchestrator`. Ele fornece ao Llama um catálogo compacto de funções no prompt de sistema. O modelo pode responder em texto ou devolver um único objeto JSON com exatamente `name` e `parameters`. Por exemplo, para consultar a hora, a chamada esperada é `{"name":"consultarHora","parameters":{}}`. A convenção de JSON é do JARVIS sobre o template conversacional Llama 3.2 e mantém o mecanismo de funções personalizadas em prompt da Meta. [Formato de prompt Llama 3.2](https://dev.meta.ai/llama/docs/model-cards-and-prompt-formats/llama3_2#tool-calling-1b3b)
+O Chat, por texto ou voz, tenta primeiro as [operações locais e sequências](ORGANIZATION.md). As etapas usam o mesmo registro e executor. Os demais pedidos seguem para o `AgentOrchestrator`. Ele fornece ao Llama um catálogo compacto de funções no prompt de sistema. O modelo pode responder em texto ou devolver um único objeto JSON com exatamente `name` e `parameters`. Por exemplo, para consultar a hora, a chamada esperada é `{"name":"consultarHora","parameters":{}}`. A convenção de JSON é do JARVIS sobre o template conversacional Llama 3.2 e mantém o mecanismo de funções personalizadas em prompt da Meta. [Formato de prompt Llama 3.2](https://dev.meta.ai/llama/docs/model-cards-and-prompt-formats/llama3_2#tool-calling-1b3b)
 
 ## Limites e autorização
 

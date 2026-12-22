@@ -22,9 +22,15 @@ internal data class VisualSearchSession(
     val cloud: Boolean = false,
     val consent: PhotoApproval? = null,
     val jpeg: ByteArray? = null,
+    val document: String? = null,
+    val barcode: Boolean = false,
 )
 
 class VisionQueryEngine internal constructor(private val engine: VisionEngine) {
+    internal val export = MutableStateFlow<Bitmap?>(null)
+    fun clearExport() { export.value = null }
+    var saveNote: (suspend (String) -> Unit)? = null
+    var readText: (suspend (String) -> Unit)? = null
     private val state = MutableStateFlow<VisualSearchSession?>(null)
     internal val session = state.asStateFlow()
     private val budget = VisionBudget()
@@ -101,12 +107,25 @@ class VisionQueryEngine internal constructor(private val engine: VisionEngine) {
             return context.getString(R.string.query_found, match.label, position)
         }
 
-        val ocr = Regex("^(leia|ler|transcreva|extraia o texto|o que esta escrito)\\b").containsMatchIn(text)
+        val code = Regex(".*(qr code|codigo de barras|codigo qr).*").matches(text)
+        val ocr = code || Regex("^(leia|ler|transcreva|extraia o texto|o que esta escrito)\\b").containsMatchIn(text)
         if (!ocr && !provider.available()) return context.getString(R.string.query_configure)
         val source = previous?.photo ?: capture?.invoke() ?: return context.getString(R.string.vision_wait)
         val photo = withContext(Dispatchers.Default) {
             val factor = minOf(1f, 1280f / maxOf(source.width, source.height))
             Bitmap.createScaledBitmap(source, (source.width*factor).toInt(), (source.height*factor).toInt(), true)
+        }
+        if (code) {
+            val result = withContext(Dispatchers.IO) {
+                val scanner = com.google.mlkit.vision.barcode.BarcodeScanning.getClient()
+                try {
+                    Tasks.await(scanner.process(InputImage.fromBitmap(photo, 0))).firstNotNullOfOrNull { it.rawValue }
+                } finally { scanner.close() }
+            }
+            val answer = result ?: context.getString(R.string.document_no_code)
+            state.value = next.copy(stage = QueryStage.Result, photo = photo, reply = VisualReply(answer),
+                document = result, barcode = true)
+            return answer
         }
         if (ocr) {
             val result = withContext(Dispatchers.IO) {
@@ -116,7 +135,7 @@ class VisionQueryEngine internal constructor(private val engine: VisionEngine) {
                 } finally { reader.close() }
             }
             val answer = result.ifBlank { context.getString(R.string.query_no_text) }
-            state.value = next.copy(stage = QueryStage.Result, photo = photo, reply = VisualReply(answer))
+            state.value = next.copy(stage = QueryStage.Result, photo = photo, reply = VisualReply(answer), document = result.takeIf { it.isNotBlank() })
             return answer
         }
 

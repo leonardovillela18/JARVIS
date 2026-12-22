@@ -34,6 +34,10 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":engines:utility"))
+    implementation(project(":engines:tasks"))
+    implementation(project(":engines:planner"))
+    implementation(project(":engines:routines"))
     implementation(project(":engines:vision"))
     implementation(project(":engines:memory"))
     implementation(project(":engines:ai"))

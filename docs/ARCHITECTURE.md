@@ -1,5 +1,11 @@
 # Arquitetura
 
+## Organização e comandos compostos
+
+O ChatViewModel encaminha texto e a transcrição final a Expansion. Ela resolve cálculos e preferências, carrega rotinas por nome ou frase e cria o plano sequencial. O Planner usa o mesmo ToolExecutor e as mesmas aprovações da aplicação. O AgentOrchestrator continua atendendo o restante. As ferramentas privadas da expansão ficam fora dos catálogos de IA. O fluxo bloqueado da voz permanece isolado.
+
+OrganizationModel observa o repositório Room do módulo tasks e o perfil da Memory Engine. A composição de dependências, o registro e a ponte com o OCR ficam em JarvisApplication. Ver [guia de organização](ORGANIZATION.md).
+
 ## Implementação atual
 
 `:app` contém Compose, a Activity, o ViewModel e a composição manual das dependências em `JarvisApplication`. O ViewModel expõe um `StateFlow<HomeState>`. A tela coleta o fluxo com `collectAsStateWithLifecycle` e encaminha ações ao ViewModel.

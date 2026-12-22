@@ -1,5 +1,27 @@
 # Progresso
 
+## 22/12/2026 — Expansão Android em revisão local
+
+- Adicionados utility, tasks, planner e routines. Chat e voz usam o registro de ferramentas e o executor com autorização. Mais → Organização integra perfil criptografado, tarefas, notas, compras e rotinas. A Visão ganhou leitura de códigos local com ML Kit Barcode Scanning 17.3.0, operações sobre OCR e exportação de página em PDF. [Guia e matriz de validação](ORGANIZATION.md).
+- Compilações incrementais pelo Wrapper com JDK 17. Primeiro passaram os testes de utility e compilação de routines e vision. tasks gerou os esquemas Room 1 e 2. Falhas intermediárias de compilação na exportação (PdfDocument não aceitava use) e nos recursos Compose (R ambíguo) foram corrigidas com fechamento explícito e importação do R do app. O empacotamento informou bibliotecas nativas preservadas sem remoção de símbolos.
+- .\gradlew.bat testDebugUnitTest :app:assembleDebug --max-workers=2 --console=plain passou na revisão final em 16 s, 484 ações, 15 executadas e 469 atualizadas. Nos XML das 30 suítes, 143 testes, 142 aprovados, nenhum erro ou falha e livePublicHttpsAndOpenMeteo ignorado. São 20 testes adicionais desde a atualização de voz. Integrações JVM usam repositórios de teste em memória. python scripts/test_organization_migration.py passou com SQLite em arquivo, migração 1→2, preservação da linha, comparação de colunas e reabertura. Não substitui teste instrumentado do Room.
+- aapt confirmou br.com.jarvis, mínimo 29 e target 36. Corrigida a exigência implícita de hardware Wi-Fi. ACCESS_WIFI_STATE é normal, ACCESS_NETWORK_STATE já existia no manifesto mesclado. apksigner verify confirmou a assinatura v2 do APK debug de 196226459 bytes. git diff --check passou. Nenhuma mudança de assinatura de distribuição, pipeline, Windows, push ou OTA.
+- adb devices sem aparelho. Ainda validar Room e Keystore reais, permissões, notificações, lembretes, mudanças de fuso, TTS, cancelamento falado, brilho na janela, Wi-Fi, mídia, leitor de códigos, seletor PDF, autorização Gemini e integrações Maps, PC e Home Assistant. O plano é sequencial, o cancelamento falado requer ativação manual, o PDF tem uma página e a recorrência é mensal. Personalidade aplicada a respostas sociais locais. A disponibilidade de mídia e a precisão do OCR variam.
+
+
+## 22/12/2026 — Voz Android em validação privada
+
+- [Auditoria, configuração, provedores e roteiro físico](VOICE_ENGINE.md). Reconhecimento com alternativas, perfil acústico opcional protegido no Room, exclusão mútua de áudio, recuperação limitada, foco, conversa contínua e serviço de microfone com políticas separadas para tela apagada e bloqueio. Sem migração, SDK novo, alteração de chave, canal OTA ou workflow.
+- Wrapper com JDK 17 no Windows. O sandbox bloqueou o cache inicial. Depois do acesso autorizado, passaram :engines:voice:testDebugUnitTest e :engines:memory:compileDebugKotlin. Corrigidos o contexto da Activity, os diretórios dos novos testes e a recompilação após extrair os tickets. Em uma execução houve DirectoryNotEmptyException no diretório temporário do daemon Kotlin. O Gradle recompilou sem daemon com sucesso.
+- .\gradlew.bat testDebugUnitTest :app:assembleDebug --console=plain --max-workers=2 passou em 29 s. Segunda verificação com .\gradlew.bat testDebugUnitTest :engines:voice:testDebugUnitTest --rerun :app:testDebugUnitTest --rerun :app:assembleDebug --max-workers=2 --console=plain passou em 6 s. XML de 23 suítes com 123 testes, 122 aprovados, zero falhas ou erros e livePublicHttpsAndOpenMeteo ignorado. Os 12 novos testes são de JVM, sem simular resultados físicos.
+- aapt confirmou br.com.jarvis, minSdk 29, target 36, permissões de áudio, notificação e vibração. APK debug de 172758410 bytes em app/build/outputs/apk/debug/app-debug.apk. Nenhum push ou OTA.
+- adb devices sem aparelho. Pendentes One UI, microfone e foco reais, entrada PCM opcional, recuperação do serviço, Room/Keystore físico, precisão, falsos positivos, latência e bateria. Um perfil por vez. Sem interrupção vocal simultânea ao TTS, previsão do tempo ou timer bloqueados. Não há validação de cumprimento das metas.
+
+### Inventário desta etapa
+
+Criados SafeVoice.kt, VoiceSession.kt e VoiceSessionTest.kt no app, Transcription.kt e TranscriptionTest.kt na engine de voz. Alterados AssistantVoice.kt, MainActivity.kt, ChatViewModel.kt, JarvisApplication.kt, VoiceControls.kt, strings.xml e AndroidManifest.xml do app, AndroidVoiceEngine.kt, VoiceEngine.kt, WakePhrase.kt, AndroidSpeechEngine.kt, RoomMemoryRepository.kt, RELEASE_NOTES.md e os documentos VOICE_ENGINE.md, REVISAO.md e PROGRESS.md.
+
+
 ## 21/12/2026 — Perguntas visuais com Gemini
 
 - Integração de consulta por voz e texto, localização e contagem locais, OCR embarcado, revisão do JPEG e aprovação de uso único. A foto e a pergunta anterior podem ser reaproveitadas durante o resultado. O Gemini recebe só a função de resposta visual. Ver [Visão](VISION_ENGINE.md).

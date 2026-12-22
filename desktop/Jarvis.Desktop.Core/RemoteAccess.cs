@@ -24,7 +24,7 @@ public record Device(string Key, string Address, DateTimeOffset Expires, string?
     public string Id => Convert.ToHexString(SHA256.HashData(Convert.FromBase64String(Key)))[..16];
 }
 public record MobileRequest(string Operation, string Key, string Code, string Signature);
-public record MobileResponse(bool Ok, string? Computer = null, Device[]? Devices = null, long Uptime = 0, string? Result = null, bool Done = false, RemoteReport? Remote = null);
+public record MobileResponse(bool Ok, string? Computer = null, Device[]? Devices = null, long Uptime = 0, string? Result = null, bool Done = false, RemoteReport? Remote = null, int ControlVersion = 1);
 
 public sealed class Challenge
 {
@@ -34,7 +34,7 @@ public sealed class Challenge
     {
         if (Interlocked.Exchange(ref consumed,1) != 0 ||
             request is not { Operation: "pair" or "status" or "revoke" or "tool", Key: { Length: <= 160 },
-                Code: { Length: <= 96 }, Signature: { Length: <= 128 } }) return false;
+                Code: { Length: <= 140040 }, Signature: { Length: <= 128 } } || (request.Operation!="tool" && request.Code.Length>96)) return false;
         try
         {
             using var signer = ECDsa.Create();
@@ -122,7 +122,7 @@ public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimePr
                 if (request.Operation == "tool")
                 {
                     if (dispatch == null || !DesktopCommand.Valid(request.Code)) return new(false);
-                    var action = request.Code.Split(':')[1];
+                    var action = request.Code.Split(':')[1].Split('|')[0];
                     audit?.Invoke($"{existing.Id} solicitou {action}.");
                     try
                     {

@@ -6,6 +6,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import android.speech.RecognitionListener
 import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
@@ -21,9 +27,9 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
     private val app = context.applicationContext
 
     override suspend fun support(): VoiceSupport = withContext(Dispatchers.Main.immediate) {
-        val system = SpeechRecognizer.isRecognitionAvailable(app)
+        val system = runCatching { SpeechRecognizer.isRecognitionAvailable(app) }.getOrDefault(false)
         val offline = when {
-            Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(app) ->
+            Build.VERSION.SDK_INT < 31 || !runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(app) }.getOrDefault(false) ->
                 OfflineRecognition.Unavailable
             Build.VERSION.SDK_INT < 33 -> OfflineRecognition.ServiceAvailable
             else -> checkInstalledLanguage()
@@ -36,6 +42,67 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
         onListening: () -> Unit,
         onPartial: (String) -> Unit,
         onSpeechEnded: () -> Unit,
+        hints: List<String>,
+        timeoutMs: Long,
+    ): String {
+        var attempt = 0
+        while (true) {
+            var heard = false
+            try {
+                return once(route, onListening, onPartial, onSpeechEnded, hints, timeoutMs = timeoutMs) { heard = true }
+            } catch (failure: VoiceException) {
+                if (heard) throw failure
+                kotlinx.coroutines.delay(retryDelay(failure.androidCode, attempt++) ?: throw failure)
+            }
+        }
+    }
+
+    /** Optional Android 13+ PCM input. Never fall back to a network route. */
+    override suspend fun recorded(pcm: ByteArray): String? {
+        if (Build.VERSION.SDK_INT < 33 || pcm.isEmpty()) return null
+        return try {
+            withTimeoutOrNull(6000) {
+                val pipe = ParcelFileDescriptor.createPipe()
+                pipe[0].use { source ->
+                    pipe[1].use { sink ->
+                        kotlinx.coroutines.coroutineScope {
+                            val writer = launch(Dispatchers.IO) {
+                                try {
+                                    val fd = sink.fileDescriptor
+                                    Os.fcntlInt(fd, OsConstants.F_SETFL, OsConstants.O_NONBLOCK)
+                                    var offset = 0
+                                    while (isActive && offset < pcm.size) {
+                                        try {
+                                            offset += Os.write(fd, pcm, offset, minOf(4096, pcm.size - offset))
+                                        } catch (error: android.system.ErrnoException) {
+                                            if (error.errno != OsConstants.EAGAIN) throw error
+                                            delay(20)
+                                        }
+                                    }
+                                } finally {
+                                    sink.close()
+                                }
+                            }
+                            try {
+                                once(RecognitionRoute.OnDevice, {}, {}, {}, emptyList(), source) {}
+                            } finally {
+                                writer.cancel()
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private suspend fun once(
+        route: RecognitionRoute, onListening: () -> Unit, onPartial: (String) -> Unit,
+        onSpeechEnded: () -> Unit, hints: List<String>, source: ParcelFileDescriptor? = null,
+        timeoutMs: Long = 30_000, heard: () -> Unit,
     ): String = withContext(Dispatchers.Main.immediate) {
         if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             throw VoiceException(VoiceFailure.Permission)
@@ -60,17 +127,24 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
                     if (!result.isCompleted) onListening()
                 }
                 override fun onPartialResults(partialResults: Bundle?) {
+                    heard()
                     if (!result.isCompleted) partialResults.transcript()?.let(onPartial)
                 }
                 override fun onResults(results: Bundle?) {
-                    val text = results.transcript()
-                    if (text == null) result.completeExceptionally(VoiceException(VoiceFailure.NoSpeech))
-                    else result.complete(text)
+                    if (result.isCompleted) return
+                    heard()
+                    try {
+                        result.complete(Transcription.choose(
+                            results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty(),
+                            results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES), hints))
+                    } catch (failure: VoiceException) {
+                        result.completeExceptionally(failure)
+                    }
                 }
                 override fun onError(error: Int) {
                     result.completeExceptionally(VoiceException(error.reason(), androidCode = error))
                 }
-                override fun onBeginningOfSpeech() = Unit
+                override fun onBeginningOfSpeech() = heard()
                 override fun onEndOfSpeech() {
                     if (!result.isCompleted) onSpeechEnded()
                 }
@@ -79,11 +153,19 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             })
             recognizer.startListening(request(route).apply {
-                putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf(
-                    "abrir aplicativo", "abra o aplicativo", "abrir Instagram", "abra o Instagram",
-                ))
+                if (Build.VERSION.SDK_INT >= 33) {
+                    if (source != null) {
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16000)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                        putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT)
+                    }
+                    val local = if (route == RecognitionRoute.OnDevice) hints else emptyList()
+                    putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
+                        ArrayList((Transcription.terms + local).distinct().take(80)))
+                }
             })
-            withTimeoutOrNull(30_000) { result.await() } ?: throw VoiceException(VoiceFailure.Timeout)
+            withTimeoutOrNull(timeoutMs.coerceIn(1000, 60_000)) { result.await() } ?: throw VoiceException(VoiceFailure.Timeout)
         } catch (error: SecurityException) {
             throw VoiceException(VoiceFailure.Permission, error)
         } catch (error: CancellationException) {
@@ -101,7 +183,7 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
     private suspend fun checkInstalledLanguage(): OfflineRecognition {
         val recognizer = try {
             SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
-        } catch (_: UnsupportedOperationException) {
+        } catch (_: RuntimeException) {
             return OfflineRecognition.Unavailable
         }
         val result = CompletableDeferred<OfflineRecognition>()
@@ -141,7 +223,7 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE, LANGUAGE)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
         if (route == RecognitionRoute.OnDevice) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
     }
 
@@ -154,6 +236,10 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
         SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> VoiceFailure.Language
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> VoiceFailure.Network
         SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> VoiceFailure.Disconnected
+        SpeechRecognizer.ERROR_CLIENT -> VoiceFailure.Client
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> VoiceFailure.Busy
+        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> VoiceFailure.Limited
+        SpeechRecognizer.ERROR_SERVER -> VoiceFailure.Server
         SpeechRecognizer.ERROR_AUDIO -> VoiceFailure.Audio
         else -> VoiceFailure.Service
     }

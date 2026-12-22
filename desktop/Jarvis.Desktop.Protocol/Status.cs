@@ -48,9 +48,9 @@ public record Status(string Computer, string Windows, double? Cpu, long Used, lo
         System.Text.Json.JsonSerializer.Deserialize<Status>(await Exchange(token,revoke ? (byte)2 : invite ? (byte)3 : (byte)1))
             ?? throw new InvalidDataException();
 
-    public static Task<string> Poll(CancellationToken token, Func<string,byte> execute) => Exchange(token,4,execute);
+    public static Task<string> Poll(CancellationToken token, Func<string,byte> execute, Func<string,string> detail) => Exchange(token,4,execute,detail);
 
-    static async Task<string> Exchange(CancellationToken token, byte operation, Func<string,byte>? execute = null)
+    static async Task<string> Exchange(CancellationToken token, byte operation, Func<string,byte>? execute = null, Func<string,string>? detail = null)
     {
         using var pipe = new NamedPipeClientStream(".", Pipe, PipeAccessRights.Read | PipeAccessRights.WriteData,
             PipeOptions.Asynchronous, System.Security.Principal.TokenImpersonationLevel.Identification, HandleInheritability.None);
@@ -62,7 +62,14 @@ public record Status(string Computer, string Windows, double? Cpu, long Used, lo
         using var reader = new StreamReader(pipe);
         var line = await reader.ReadLineAsync(token) ?? throw new EndOfStreamException();
         if (execute != null && line != "-")
-            await pipe.WriteAsync(new byte[]{execute(line)},token);
+        {
+            if(line.StartsWith('!') && detail!=null) {
+                var data=System.Text.Encoding.UTF8.GetBytes(detail(line));
+                await pipe.WriteAsync(new byte[]{254},token);
+                await pipe.WriteAsync(BitConverter.GetBytes(data.Length),token);
+                await pipe.WriteAsync(data,token);
+            } else await pipe.WriteAsync(new byte[]{execute(line)},token);
+        }
         return line;
     }
 }

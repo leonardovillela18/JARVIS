@@ -90,7 +90,11 @@ data class ChatState(
 
 enum class MemoryNotice { Credential, Storage }
 
-class ChatViewModel(
+class ChatViewModel internal constructor(
+    internal val expansion: Expansion,
+    internal val assistant: AssistantVoice,
+    private val farewell: () -> String,
+    private val repeatMessage: () -> String,
     private val agent: AgentOrchestrator,
     private val models: ModelManager,
     private val voiceEngine: VoiceEngine,
@@ -107,6 +111,11 @@ class ChatViewModel(
     private var confirmation: CompletableDeferred<Boolean>? = null
 
     init {
+        viewModelScope.launch {
+            assistant.store.settings.collect { prefs ->
+                updateVoice { it.copy(options = prefs.speech, speakTextReplies = prefs.readText) }
+            }
+        }
         manage { }
         viewModelScope.launch { refreshSupport() }
         viewModelScope.launch {
@@ -146,7 +155,44 @@ class ChatViewModel(
 
     fun removeModel(model: LlamaModel) = manage { models.remove(model) }
 
+    private var cancelListener: Job? = null
+    private var spokenApproval: Job? = null
+    private val listeningForCancel = MutableStateFlow(false)
+    internal val cancelListening = listeningForCancel.asStateFlow()
+
+    fun listenCancel() {
+        val active = expansion.plan.value ?: return
+        if (listeningForCancel.value || !isForeground()) return
+        val parent = generation ?: return
+        val ownsAudio = state.value.voice.phase == VoicePhase.Responding
+        cancelListener = viewModelScope.launch {
+            listeningForCancel.value = true
+            try {
+                if (spokenApproval != null) {
+                    spokenApproval?.join()
+                    kotlinx.coroutines.delay(450)
+                }
+                if (active !== expansion.plan.value) return@launch
+                suspend fun recognizeStop() {
+                    if (voiceEngine.support().route(false) != RecognitionRoute.OnDevice) {
+                        updateVoice { it.copy(failure = VoiceFailure.LocalUnavailable) }
+                        return
+                    }
+                    val heard = kotlinx.coroutines.withTimeoutOrNull(6000) {
+                        voiceEngine.recognize(RecognitionRoute.OnDevice, {}, {}, {})
+                    } ?: return
+                    if (active === expansion.plan.value && br.com.jarvis.utility.normalize(heard) in
+                        setOf("cancele a rotina", "cancelar rotina", "cancele", "pare", "pode parar")) parent.cancel()
+                }
+                if (ownsAudio) recognizeStop() else assistant.audio.useAudio { recognizeStop() }
+            } catch (failure: VoiceException) {
+                updateVoice { it.copy(failure = failure.reason) }
+            } finally { listeningForCancel.value = false }
+        }
+    }
+
     fun cancel() {
+        cancelListener?.cancel()
         generation?.cancel()
     }
 
@@ -159,22 +205,27 @@ class ChatViewModel(
     }
 
     private suspend fun awaitApproval(approval: ToolApproval): Boolean = coroutineScope {
+        cancelListener?.cancel()
+        cancelListener?.join()
         val decision = CompletableDeferred<Boolean>()
         confirmation = decision
         mutableState.update { it.copy(approval = approval) }
-        val prompt = approval.message?.takeIf { state.value.voice.phase == VoicePhase.Responding }?.let { message ->
+        val prompt = approval.message?.takeIf { state.value.voice.phase == VoicePhase.Responding && assistant.store.settings.value.replies }?.let { message ->
             launch {
                 try {
-                    speechEngine.speak(message, state.value.voice.options) { }
+                    assistant.audio.playback { speechEngine.speak(message, state.value.voice.options) {} }
                 } catch (failure: SpeechException) {
                     updateVoice { it.copy(speechFailure = failure.reason) }
                 }
             }
         }
+        spokenApproval = prompt
         try {
             decision.await()
         } finally {
             prompt?.cancel()
+            spokenApproval = null
+            cancelListener?.cancel()
             confirmation = null
             mutableState.update { it.copy(approval = null) }
         }
@@ -184,6 +235,14 @@ class ChatViewModel(
         if (state.value.busy || question.isBlank()) return
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             val answer = runTurn("Pergunta visual: " + question.trim().take(480), clearDraft = false)
+            if (state.value.voice.speakTextReplies) speakResponse(answer)
+        }
+    }
+
+    fun runRoutine(title: String) {
+        if (state.value.busy) return
+        generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            val answer = runTurn("Execute minha rotina de $title", clearDraft = false)
             if (state.value.voice.speakTextReplies) speakResponse(answer)
         }
     }
@@ -206,50 +265,26 @@ class ChatViewModel(
         }
     }
 
-    fun startVoice() {
-        val previous = state.value
-        if (previous.busy) return
+    fun startVoice(testOnly: Boolean = false, initial: String? = null) {
+        if (state.value.busy || generation?.isActive == true) return
+        updateVoice { it.copy(phase = VoicePhase.Preparing, transcript = "",
+            failure = null, recognitionErrorCode = null, speechFailure = null, route = null) }
         generation = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            updateVoice { it.copy(phase = VoicePhase.Preparing, transcript = "",
-                failure = null, recognitionErrorCode = null, speechFailure = null, route = null) }
-            mutableState.update { it.copy(error = null, toolResult = null) }
             try {
-                val voice = previous.voice
-                val refreshRequired = voice.support != null && voice.support.route(voice.allowSystem) == null
-                val support = refreshSupport(force = refreshRequired)
-                val route = support.route(voice.allowSystem)
-                    ?: throw VoiceException(if (support.systemAvailable) VoiceFailure.LocalUnavailable else VoiceFailure.Unavailable)
-                updateVoice { it.copy(route = route) }
-                val text = voiceEngine.recognize(
-                    route,
-                    onListening = { updateVoice { it.copy(phase = VoicePhase.Listening) } },
-                    onPartial = { partial ->
-                        updateVoice {
-                            it.copy(
-                                phase = if (it.phase == VoicePhase.Transcribing) it.phase else VoicePhase.Listening,
-                                transcript = partial.take(4096),
-                            )
-                        }
-                    },
-                    onSpeechEnded = { updateVoice { it.copy(phase = VoicePhase.Transcribing) } },
-                ).take(4096)
-                ensureActive()
-                updateVoice { it.copy(phase = VoicePhase.Responding, transcript = text,
-                    localServiceFailed = it.localServiceFailed && route != RecognitionRoute.OnDevice) }
-                var launchAnnouncement: String? = null
-                val response = withContext(AppLaunchAnnouncement { announcement ->
-                    speakResponse(announcement, after = VoicePhase.Responding)
-                    launchAnnouncement = announcement
-                }) { runTurn(text, clearDraft = false) }
-                if (response != launchAnnouncement) speakResponse(response, after = VoicePhase.Responding)
+                assistant.audio.useAudio { conversation(testOnly, initial) }
             } catch (failure: VoiceException) {
+                assistant.audio.failed(failure.androidCode)
                 updateVoice {
                     val failedLocally = it.route == RecognitionRoute.OnDevice && failure.reason.allowsAlternative
                     it.copy(failure = failure.reason, recognitionErrorCode = failure.androidCode,
                         localServiceFailed = it.localServiceFailed || failedLocally)
                 }
-                if (failure.reason in setOf(VoiceFailure.Network, VoiceFailure.Disconnected, VoiceFailure.Service)) {
+                if (!testOnly && assistant.store.settings.value.replies &&
+                    failure.reason in setOf(VoiceFailure.Network, VoiceFailure.Disconnected, VoiceFailure.Service)) {
                     speakResponse(recognitionUnavailableMessage(), after = VoicePhase.Responding)
+                }
+                if (!testOnly && failure.reason == VoiceFailure.Uncertain && assistant.store.settings.value.replies) {
+                    speakResponse(repeatMessage(), after = VoicePhase.Responding)
                 }
             } finally {
                 updateVoice {
@@ -264,7 +299,87 @@ class ChatViewModel(
         }
     }
 
+    private suspend fun conversation(testOnly: Boolean, initial: String?) {
+        val voice = state.value.voice
+        val support = refreshSupport(force = voice.support?.route(voice.allowSystem) == null)
+        val route = support.route(initial == null && voice.allowSystem)
+            ?: throw VoiceException(if (support.systemAvailable) VoiceFailure.LocalUnavailable else VoiceFailure.Unavailable)
+        val settings = assistant.store.settings.value
+        val hints = if (route == RecognitionRoute.OnDevice && !testOnly) {
+            kotlinx.coroutines.withTimeoutOrNull(600) { localHints() }.orEmpty()
+        } else emptyList()
+        var previousAnswer: String? = null
+        while (isForeground()) {
+            val follow = previousAnswer != null
+            assistant.audio.phase(if (follow) AudioPhase.FollowUp else AudioPhase.Initializing)
+            updateVoice { it.copy(route = route, phase = VoicePhase.Preparing, transcript = "") }
+            val started = System.nanoTime()
+            val text = if (!follow && initial != null) initial.take(4096) else try {
+                kotlinx.coroutines.withTimeoutOrNull(if (follow) settings.seconds * 1000L else 100_000L) {
+                    voiceEngine.recognize(route,
+                        onListening = {
+                            assistant.audio.phase(AudioPhase.Listening)
+                            updateVoice { it.copy(phase = VoicePhase.Listening) }
+                        },
+                        onPartial = { partial ->
+                            updateVoice { it.copy(transcript = partial.take(4096)) }
+                        },
+                        onSpeechEnded = {
+                            assistant.audio.phase(AudioPhase.Transcribing)
+                            updateVoice { it.copy(phase = VoicePhase.Transcribing) }
+                        },
+                        hints = hints,
+                        timeoutMs = if (follow) settings.seconds * 1000L else 30_000L,
+                    ).take(4096)
+                } ?: return
+            } catch (failure: VoiceException) {
+                if (follow && failure.reason in setOf(VoiceFailure.NoSpeech, VoiceFailure.Timeout)) return
+                throw failure
+            }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (!isForeground()) return
+            if (initial == null || follow) assistant.audio.transcribed((System.nanoTime() - started) / 1_000_000)
+            assistant.audio.phase(AudioPhase.Processing)
+            updateVoice { it.copy(phase = VoicePhase.Responding, transcript = text,
+                localServiceFailed = it.localServiceFailed && route != RecognitionRoute.OnDevice) }
+            if (testOnly) return
+            if (follow && br.com.jarvis.voice.endsConversation(text)) {
+                if (settings.replies && br.com.jarvis.voice.normalizedSpeech(text).startsWith("obrigad")) {
+                    speakResponse(farewell(), after = VoicePhase.Responding, ownsAudio = true)
+                }
+                return
+            }
+            var launchAnnouncement: String? = null
+            val control = br.com.jarvis.voice.normalizedSpeech(text)
+            val response = if (previousAnswer != null && control in playbackControls) {
+                val options = state.value.voice.options
+                when (control) {
+                    "fale mais devagar" -> updateVoice { it.copy(options = options.copy(rate = maxOf(.5f, options.rate - .2f))) }
+                    "fale mais rapido" -> updateVoice { it.copy(options = options.copy(rate = minOf(2f, options.rate + .2f))) }
+                }
+                if (control == "resuma") previousAnswer.substringBefore(". ").take(300) else previousAnswer
+            } else withContext(AppLaunchAnnouncement { announcement ->
+                if (settings.replies) speakResponse(announcement, after = VoicePhase.Responding, ownsAudio = true)
+                launchAnnouncement = announcement
+            }) { runTurn(text, clearDraft = false) }
+            if (settings.replies && response != launchAnnouncement) speakResponse(response, after = VoicePhase.Responding, ownsAudio = true)
+            if (settings.seconds == 0 || response.isNullOrBlank() || launchAnnouncement != null ||
+                state.value.voice.speechFailure != null || !isForeground()) return
+            previousAnswer = response
+            kotlinx.coroutines.delay(450)
+        }
+    }
+
+    private val playbackControls = setOf("repita", "resuma", "fale mais devagar", "fale mais rapido")
+
+    private suspend fun localHints(): List<String> {
+        val recent = state.value.turns.lastOrNull()?.takeIf { it.carryContext }?.user.orEmpty()
+        val context = br.com.jarvis.voice.Transcription.terms.filter { recent.contains(it, ignoreCase = true) }
+        return context + assistant.appHints()
+    }
+
     fun stopVoice() {
+        cancelListener?.cancel()
         if (state.value.voice.phase != VoicePhase.Idle) cancel()
     }
 
@@ -279,11 +394,11 @@ class ChatViewModel(
     }
 
     fun speechOptions(value: SpeechOptions) {
-        if (!state.value.busy) updateVoice { it.copy(options = value, speechFailure = null) }
+        if (!state.value.busy) assistant.store.update(assistant.store.settings.value.copy(speech = value))
     }
 
     fun speakTextReplies(value: Boolean) {
-        if (!state.value.busy) updateVoice { it.copy(speakTextReplies = value, speechFailure = null) }
+        if (!state.value.busy) assistant.store.update(assistant.store.settings.value.copy(readText = value))
     }
 
     fun loadVoices() {
@@ -313,12 +428,13 @@ class ChatViewModel(
     private fun updateVoice(transform: (VoiceState) -> VoiceState) =
         mutableState.update { it.copy(voice = transform(it.voice)) }
 
-    private suspend fun speakResponse(text: String?, after: VoicePhase = VoicePhase.Idle) {
+    private suspend fun speakResponse(text: String?, after: VoicePhase = VoicePhase.Idle, ownsAudio: Boolean = false) {
         if (text.isNullOrBlank() || !isForeground()) return
         val options = state.value.voice.options
         updateVoice { it.copy(phase = VoicePhase.Speaking, speechFailure = null) }
         try {
-            speechEngine.speak(text, options) { }
+            suspend fun play() = assistant.audio.playback { speechEngine.speak(text, options) {} }
+            if (ownsAudio) play() else assistant.audio.useAudio { play() }
         } catch (failure: SpeechException) {
             updateVoice { it.copy(speechFailure = failure.reason) }
         } finally {
@@ -345,11 +461,16 @@ class ChatViewModel(
             } catch (_: Exception) {
                 emptyList()
             }
-            val answer = agent.respond(
+            val answer = expansion.respond(message, ::awaitApproval) {
+                mutableState.update { it.copy(toolExecuting = true) }
+            } ?: agent.respond(
                 ChatRequest(previous.model.id, message, history, previous.temperature, previous.maxTokens,
                     provider = provider, maxToolCalls = options.maxCalls, shareMemory = options.shareMemory),
                 confirm = ::awaitApproval,
-                onExecuting = { mutableState.update { it.copy(toolExecuting = true) } },
+                onExecuting = {
+                    if (state.value.voice.phase == VoicePhase.Responding) assistant.audio.phase(AudioPhase.Executing)
+                    mutableState.update { it.copy(toolExecuting = true) }
+                },
                 onResult = { result -> mutableState.update { it.copy(toolExecuting = false, toolResult = result, partial = "") } },
                 onText = { delta -> mutableState.update { it.copy(partial = it.partial + delta) } },
                 modelAvailable = provider == AIProvider.Gemini || provider == AIProvider.OpenAI ||
@@ -357,6 +478,8 @@ class ChatViewModel(
                 localModelAvailable = previous.hasModel,
                 onPhase = { phase -> mutableState.update { it.copy(agentPhase = phase) } },
             )
+            cancelListener?.cancel()
+            cancelListener?.join()
             response = answer.text
             val notice = try {
                 if (!answer.persist || memory.recordTurn(message, answer.text, answer.carryContext)) null
@@ -373,6 +496,7 @@ class ChatViewModel(
         } catch (error: AIException) {
             mutableState.update { it.copy(error = error.reason) }
         } finally {
+            cancelListener?.cancel()
             mutableState.update {
                 it.copy(
                     pending = null,
@@ -392,7 +516,10 @@ class ChatViewModel(
             mutableState.update { it.copy(pending = label, toolResult = null, error = null) }
             try {
                 val answer = agent.executeLocal(call, ::awaitApproval,
-                    onExecuting = { mutableState.update { it.copy(toolExecuting = true) } },
+                    onExecuting = {
+                    if (state.value.voice.phase == VoicePhase.Responding) assistant.audio.phase(AudioPhase.Executing)
+                    mutableState.update { it.copy(toolExecuting = true) }
+                },
                     onResult = { result -> mutableState.update { it.copy(toolResult = result) } },
                 )
                 if (state.value.voice.speakTextReplies) speakResponse(answer.text)

@@ -17,7 +17,7 @@
 
 ## Bateria, permissões e ciclo de vida
 
-O aplicativo não mantém escuta contínua, pesquisa periódica ou serviço de acessibilidade. O reconhecedor e o sintetizador encerram seus recursos por sessão. Ao sair da tela visível, o app cancela o turno de voz, as consultas externas e as confirmações pendentes. Uma geração iniciada por texto pode continuar até sua conclusão ou timeout. Uma ação aceita por um servidor pode produzir efeito mesmo se a resposta não chegar. O alarme de lembrete usa o agendamento inexato do Android.
+A ativação por voz e o controle de acessibilidade do YouTube são opcionais. Consulte o [guia de voz](VOICE_ENGINE.md). O reconhecedor e o sintetizador encerram seus recursos por sessão. Ao sair da tela visível, o app cancela o turno de voz, as consultas externas e as confirmações pendentes. Uma geração iniciada por texto pode continuar até sua conclusão ou timeout. Uma ação aceita por um servidor pode produzir efeito mesmo se a resposta não chegar. O alarme de lembrete usa o agendamento inexato do Android.
 
 O APK usa microfone, notificações, ajuste de áudio, internet e uma permissão interna de receivers inserida pelo AndroidX. Microfone e notificações exigem consentimento em tempo de execução onde aplicável. Os arquivos são obtidos pelo seletor do sistema. A atividade principal é o ponto de entrada do launcher. A inspeção de build e a revisão de código não medem consumo real.
 

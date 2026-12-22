@@ -1,5 +1,9 @@
 # JARVIS para Android
 
+- Em Mais, use Organização para editar perfil, personalidade, notas, compras, tarefas e rotinas. O Chat e a voz aceitam cálculos locais e sequências com confirmação. A Visão lê códigos e permite salvar uma página em PDF, copiar, ouvir, compartilhar e somar valores do texto reconhecido.
+
+- Voz com alternativas em português, diagnóstico sem executar comandos, conversa contínua opcional e perfil acústico salvo mediante autorização. No Android 12+, use a notificação para pausar e retomar. Tela apagada e comandos simples bloqueados exigem ativação explícita. Frase e comando juntos são experimentais no Android 13+.
+
 - Em Visão, toque em **Perguntar** ou use a voz para localizar e contar objetos ou ler textos no aparelho.
 - Para perguntas sobre cores, peças, traduções e cenas, revise a foto e a pergunta antes de autorizar cada envio ao Gemini. Os marcadores ficam na foto analisada. Para mudar de cena, volte à câmera.
 

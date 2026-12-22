@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import br.com.jarvis.automation.AllowedAppLauncher
 import br.com.jarvis.ui.ToolApprovalDialog
 import br.com.jarvis.ui.AssistantSettings
+import br.com.jarvis.ui.VoiceOptions
 import br.com.jarvis.ui.AIProviderSettings
 import br.com.jarvis.ui.YouTubeControlSettings
 import kotlinx.coroutines.CancellationException
@@ -58,8 +59,10 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val app = application as JarvisApplication
-                ChatViewModel(app.agent, app.models, app.voiceEngine, app.speechEngine, app.memory,
-                    isForeground = { app.toolForeground },
+                ChatViewModel(app.expansion, app.assistantVoice, { app.getString(R.string.audio_farewell) },
+                    { app.getString(R.string.voice_uncertain) }, app.agent, app.models, app.voiceEngine,
+                    app.speechEngine, app.memory,
+                    isForeground = { app.toolForeground && !app.getSystemService(KeyguardManager::class.java).isKeyguardLocked },
                     recognitionUnavailableMessage = { app.getString(R.string.voice_network_spoken) },
                     providerOptions = app.aiEngine::options,
                 )
@@ -88,6 +91,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val brightness by (application as JarvisApplication).phone.brightness.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(brightness) {
+                window.attributes = window.attributes.apply { screenBrightness = brightness ?: -1f }
+            }
             val state by model.state.collectAsStateWithLifecycle()
             val chatState by chat.state.collectAsStateWithLifecycle()
             val accentColor by model.accentColor.collectAsStateWithLifecycle()
@@ -113,21 +120,28 @@ class MainActivity : ComponentActivity() {
                     assistantInvocation = assistantInvocation,
                     updates = { UpdateSettings((application as JarvisApplication).updates) },
                     assistant = {
+                        val wake by assistantVoice.state.collectAsStateWithLifecycle()
+                        val ready by assistantVoice.ready.collectAsStateWithLifecycle()
                         if (Build.VERSION.SDK_INT >= 31) {
-                            val wake by assistantVoice.state.collectAsStateWithLifecycle()
-                            val ready by assistantVoice.ready.collectAsStateWithLifecycle()
                             val samples by assistantVoice.samples.collectAsStateWithLifecycle()
                             val phrase by assistantVoice.choice.collectAsStateWithLifecycle()
                             val diagnosis by assistantVoice.diagnostic.collectAsStateWithLifecycle()
                             AssistantSettings(assistantSelected, ready, wake, samples, phrase, diagnosis, chatState.busy,
                                 assistantSettingsUnavailable, ::selectAssistant, assistantVoice::select,
-                                ::requestWakePermissions, ::stopWakePhrase, ::verifyWakePhrase, ::verifyAssistantLaunch)
+                                { requestWakePermissions(false) }, ::stopWakePhrase, ::verifyWakePhrase, ::verifyAssistantLaunch)
                             val youtubeControls by assistantVoice.youtubeEnabled.collectAsStateWithLifecycle()
                             YouTubeControlSettings(youtubeControls != null, ::openAccessibilitySettings)
                         }
+                        VoiceOptions(chat, assistantSelected && ready, !chatState.busy && wake != WakeState.Training,
+                            { requestWakePermissions(true) }, {
+                                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                                    chat.startVoice(testOnly = true)
+                                else testPermission.launch(Manifest.permission.RECORD_AUDIO)
+                            })
                     },
                 )
-                chatState.approval?.let { ToolApprovalDialog(it, chat::confirmTool) }
+                br.com.jarvis.ui.OrganizationDialogs(chat, chatState)
+                chatState.approval?.let { ToolApprovalDialog(it, chat::confirmTool) { br.com.jarvis.ui.CancelByVoice(chat) } }
             }
         }
     }
@@ -144,6 +158,8 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         val app = application as JarvisApplication
         if (!isChangingConfigurations) app.vision.close()
+        if (isFinishing) app.vision.queries.clearExport()
+        app.organizer.secret.value = null
         app.toolForeground = false
         app.internet.cancelPending()
         chat.declinePendingTool()
@@ -170,12 +186,16 @@ class MainActivity : ComponentActivity() {
         val intent = intent ?: return
         val ticket = intent.getStringExtra(AssistantVoice.EXTRA_TICKET)
         intent.removeExtra(AssistantVoice.EXTRA_TICKET)
-        val navigateHome = assistantVoice.consumeTicket(ticket) ?: return
+        val invocation = assistantVoice.consumeTicket(ticket) ?: return
         if (AssistantVoice.selected(this) &&
             !getSystemService(KeyguardManager::class.java).isKeyguardLocked
         ) {
             assistantInvocation = ticket
-            if (navigateHome) chat.navigateHomeByVoice() else startVoice()
+            when {
+                invocation.navigateHome -> chat.navigateHomeByVoice()
+                invocation.command != null && hasWakePermissions() -> chat.startVoice(initial = invocation.command)
+                else -> startVoice()
+            }
         }
     }
 
@@ -205,7 +225,14 @@ class MainActivity : ComponentActivity() {
         checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED &&
             getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
-    private fun requestWakePermissions() {
+    private val testPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) chat.startVoice(testOnly = true)
+        else chat.microphoneDenied()
+    }
+    private var restoring = false
+
+    private fun requestWakePermissions(restore: Boolean) {
+        restoring = restore
         if (hasWakePermissions()) {
             trainWakePhrase()
             return
@@ -224,10 +251,16 @@ class MainActivity : ComponentActivity() {
 
     private fun trainWakePhrase() {
         if (enrollment?.isActive == true || chat.state.value.busy || !AssistantVoice.selected(this) ||
+            assistantVoice.state.value == WakeState.Active ||
             !assistantVoice.ready.value) return
         enrollment = lifecycleScope.launch {
             try {
-                if (assistantVoice.train()) startForegroundService(Intent(this@MainActivity, JarvisWakeService::class.java))
+                if (assistantVoice.train(restoring)) {
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                        AssistantVoice.selected(this@MainActivity) && hasWakePermissions()) {
+                        startForegroundService(Intent(this@MainActivity, JarvisWakeService::class.java))
+                    } else assistantVoice.stop(failed = true)
+                }
             } catch (cancelled: CancellationException) {
                 assistantVoice.stop()
                 throw cancelled
@@ -240,6 +273,7 @@ class MainActivity : ComponentActivity() {
     private fun stopWakePhrase() {
         enrollment?.cancel()
         wakeVerification?.cancel()
+        assistantVoice.audio.interrupt()
         assistantVoice.stop()
         stopService(Intent(this, JarvisWakeService::class.java))
     }

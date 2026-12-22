@@ -67,14 +67,14 @@
     <string name="wake_settings_path">No Galaxy, escolha Aplicativos padrão → App de assistente digital → JARVIS. Depois, volte aqui.</string>
     <string name="wake_settings_unavailable">Abra Configurações do Android → Aplicativos → Escolher aplicativos padrão.</string>
     <string name="wake_selected">JARVIS é o assistente padrão.</string>
-    <string name="wake_consent">Ative para usar o microfone em segundo plano com o celular desbloqueado. A frase fica em memória até você parar a escuta ou encerrar o processo. Ao abrir o Maps por voz, a escuta local pode receber “me leve para casa” por até 15 segundos.</string>
+    <string name="wake_consent">Ative para usar o microfone no app e em segundo plano. Confira abaixo as opções de bloqueio. Por padrão, o perfil é temporário. Para guardá-lo, marque a opção de salvar antes de cadastrar. Ao abrir o Maps por voz, a escuta local pode receber “me leve para casa” por até 15 segundos.</string>
     <string name="wake_portuguese">Olá, Jarvis</string>
     <string name="wake_english">Hello, Jarvis</string>
     <string name="wake_train_phrase">Cadastrar e ativar “%1$s”</string>
     <string name="wake_training_count">Diga “%1$s” e faça uma pausa entre as repetições. Amostras: %2$d de 3.</string>
     <string name="wake_active">Ativação por frase ligada</string>
     <string name="wake_active_phrase">Frase cadastrada: “%1$s”</string>
-    <string name="wake_expected_background">Com o aparelho desbloqueado, saia para a tela inicial do Android e diga a frase cadastrada sozinha.</string>
+    <string name="wake_expected_background">Diga a frase sozinha e aguarde a escuta. Pause ou encerre pela notificação.</string>
     <string name="wake_verify">Testar reconhecimento da frase aqui</string>
     <string name="wake_verify_wait">Diga a frase cadastrada agora.</string>
     <string name="wake_no_samples">O cadastro terminou sem três amostras. Fale mais perto do celular e espere o contador avançar antes de repetir.</string>
@@ -88,7 +88,7 @@
     <string name="wake_opened">O Android abriu o JARVIS pela sessão de assistente.</string>
     <string name="wake_launch_error">O Android não concluiu a abertura automática. Toque na notificação para abrir o JARVIS.</string>
     <string name="wake_test_launch">Testar abertura pelo Android</string>
-    <string name="wake_notice">Escuta local em segundo plano com o aparelho desbloqueado.</string>
+    <string name="wake_notice">Aguardando “%1$s”</string>
     <string name="wake_stop">Parar escuta</string>
     <string name="youtube_control_title">JARVIS — controle do YouTube</string>
     <string name="youtube_control_description">Permite ao JARVIS controlar o aplicativo oficial do YouTube pelos botões que ele oferece ao Android. A leitura da tela fica no aparelho.</string>
@@ -332,4 +332,144 @@
     <string name="internet_confirm">Autorizar consulta externa</string>
     <string name="internet_cached">Resultado obtido do cache desta sessão.</string>
     <string name="internet_source">Fonte: %1$s • %2$s</string>
+    <string name="voice_uncertain">Não entendi com segurança. Pode repetir com mais detalhes?</string>
+    <string name="wake_oi">Oi, Jarvis</string>
+    <string name="wake_hey">Hey, Jarvis</string>
+    <string name="wake_short">Jarvis</string>
+    <string name="wake_pause">Pausar escuta</string>
+    <string name="wake_resume">Retomar escuta</string>
+    <string name="wake_open">Abrir JARVIS</string>
+    <string name="lock_unlock">Senhor, preciso que desbloqueie o aparelho para continuar.</string>
+    <string name="lock_battery">Bateria em %1$d por cento.</string>
+    <string name="audio_idle">Áudio livre</string>
+    <string name="audio_start">Preparando áudio</string>
+    <string name="audio_wait">Aguardando frase</string>
+    <string name="audio_detected">Frase detectada</string>
+    <string name="audio_listen">Escutando</string>
+    <string name="audio_decode">Transcrevendo</string>
+    <string name="audio_process">Processando</string>
+    <string name="audio_execute">Executando</string>
+    <string name="audio_speak">Falando</string>
+    <string name="audio_follow">Aguardando continuação</string>
+    <string name="audio_pause">Escuta pausada</string>
+    <string name="audio_retry">Recuperando áudio</string>
+    <string name="audio_error">Falha no áudio</string>
+    <string name="audio_background">Escuta em segundo plano</string>
+    <string name="audio_save">Salvar o próximo perfil acústico criptografado neste aparelho. Substitui o anterior, sem guardar gravações.</string>
+    <string name="audio_restore">Ativar perfil salvo “%1$s”</string>
+    <string name="audio_erase">Apagar perfil salvo</string>
+    <string name="audio_storage">Falha ao acessar as preferências ou o perfil. Verifique o armazenamento.</string>
+    <string name="audio_screen">Detectar com tela apagada. Sem comandos simples, pede desbloqueio.</string>
+    <string name="audio_lock">Permitir hora, data, bateria e contas simples com aparelho bloqueado. A resposta pode ser ouvida por outras pessoas.</string>
+    <string name="audio_noise">Reduzir ruído no detector quando disponível</string>
+    <string name="audio_sensitivity">Sensibilidade da frase · %1$.2f</string>
+    <string name="audio_eco">Econômico</string>
+    <string name="audio_balanced">Equilibrado</string>
+    <string name="audio_precise">Maior precisão</string>
+    <string name="audio_samsung">No Galaxy, confira Bateria → Limites de uso em segundo plano e a notificação de escuta. Se o Android encerrar o serviço, volte aqui para ativar.</string>
+    <string name="audio_conversation">Conversa contínua</string>
+    <string name="audio_window">Tempo máximo para outro turno com o app aberto. O Android pode encerrar antes. O serviço padrão autorizado pode transmitir cada turno. Toque em Parar para interromper.</string>
+    <string name="audio_off">Desativado</string>
+    <string name="audio_seconds">%1$d s</string>
+    <string name="audio_replies">Responder por voz aos comandos falados</string>
+    <string name="audio_tone">Sinal sonoro ao ativar</string>
+    <string name="audio_vibrate">Vibrar ao ativar</string>
+    <string name="audio_diagnostics">Diagnóstico de voz · pt-BR</string>
+    <string name="audio_counts">Ativações: %1$d · Falhas: %2$d</string>
+    <string name="audio_latency">Última transcrição: %1$d ms</string>
+    <string name="audio_test">Testar microfone sem executar comandos</string>
+    <string name="audio_combined">Frase e comando juntos (experimental, desbloqueado). Usa até 6 s em memória e exige entrada de áudio local compatível.</string>
+    <string name="audio_separate">Não confirmei a frase junto com o comando. Tente dizer a frase sozinha e aguarde a escuta.</string>
+    <string name="voice_busy">Microfone ou reconhecedor ocupado. Termine a outra captura e tente novamente.</string>
+    <string name="voice_limited">O Android limitou as tentativas. Aguarde um pouco antes de falar novamente.</string>
+    <string name="voice_client">O Android interrompeu a sessão. Toque novamente no microfone.</string>
+    <string name="audio_farewell">Sempre à disposição.</string>
+    <string name="audio_calibrate">Calibrar ruído a cada início do detector. Aguarde um segundo em silêncio antes de falar.</string>
+    <string name="org_name">Organização</string>
+    <string name="org_remove">Excluir</string>
+    <string name="org_confirm_remove">Excluir este item?</string>
+    <string name="org_cancel">Cancelar</string>
+    <string name="org_save">Salvar</string>
+    <string name="org_saved">Alteração salva.</string>
+    <string name="org_error">Confira os campos, duplicatas, data e armazenamento. Verifique a lista antes de tentar novamente.</string>
+    <string name="org_history">Últimos 100 eventos locais</string>
+    <string name="org_search">Pesquisar por título ou categoria</string>
+    <string name="org_new">Novo item</string>
+    <string name="org_examples">Modelos editáveis</string>
+    <string name="org_priority_value">Prioridade %1$d de 3</string>
+    <string name="org_run">Executar</string>
+    <string name="org_undo">Reabrir</string>
+    <string name="org_done">Concluir</string>
+    <string name="org_edit">Editar</string>
+    <string name="org_profile_help">Perfil local protegido. Use DD/MM/AAAA para nascimento e HH:mm para duração de almoço. Em humor, use sim ou não.</string>
+    <string name="org_value">Valor</string>
+    <string name="org_title">Nome ou conteúdo</string>
+    <string name="org_routine_help">Separe ações e frases por ponto e vírgula. A condição aceita manhã, tarde, noite ou vazio. As autorizações de cada ferramenta são obrigatórias.</string>
+    <string name="org_actions">Ações na ordem de execução</string>
+    <string name="org_triggers">Frases de ativação</string>
+    <string name="org_condition">Período opcional</string>
+    <string name="org_enabled">Ativada</string>
+    <string name="org_confirm">Confirmar também o início da rotina</string>
+    <string name="org_category">Categoria</string>
+    <string name="org_due">Vencimento · AAAA-MM-DD HH:mm</string>
+    <string name="org_repeat">Dia mensal de 1 a 31 ou vazio</string>
+    <string name="org_reminder">Notificar no vencimento (aproximado)</string>
+    <string name="org_password">Senha temporária</string>
+    <string name="org_close">Fechar</string>
+    <string name="org_cancel_plan">Cancelar sequência</string>
+    <string name="org_voice_cancel">Dizer “cancele a rotina”</string>
+    <string name="org_cancel_listening">Escutando cancelamento…</string>
+    <string name="org_sequence">Sequência em andamento</string>
+    <string-array name="org_tabs">
+        <item>Tarefas</item>
+        <item>Anotações</item>
+        <item>Compras</item>
+        <item>Rotinas</item>
+        <item>Perfil e personalidade</item>
+        <item>Histórico</item>
+    </string-array>
+    <string-array name="org_modes">
+        <item>Profissional</item>
+        <item>Casual</item>
+        <item>Formal</item>
+        <item>Sarcástico</item>
+        <item>Personalizado</item>
+    </string-array>
+    <string-array name="org_fields">
+        <item>Nome</item>
+        <item>Apelido</item>
+        <item>Data de nascimento</item>
+        <item>Cidade</item>
+        <item>Endereço residencial</item>
+        <item>Endereço profissional</item>
+        <item>Faculdade</item>
+        <item>Horário de trabalho</item>
+        <item>Duração do almoço</item>
+        <item>Dormir</item>
+        <item>Acordar</item>
+        <item>Pessoas importantes</item>
+        <item>Apps favoritos</item>
+        <item>Sites favoritos</item>
+        <item>Comunicação</item>
+        <item>Tratamento</item>
+        <item>Personalidade</item>
+        <item>Humor</item>
+        <item>Saudação</item>
+    </string-array>
+    <string name="org_pc_confirm">Consultar o PC pareado e, se ele não responder, verificar a tomada do computador configurada em Dispositivos e ligá-la se estiver desligada?</string>
+    <string name="org_alias">Nome curto para novo site, destino ou aplicativo</string>
+    <string-array name="org_stages">
+        <item>Pendente</item>
+        <item>Executando</item>
+        <item>Aguardando confirmação</item>
+        <item>Concluída</item>
+        <item>Falhou</item>
+        <item>Cancelada</item>
+        <item>Ignorada</item>
+    </string-array>
+    <string-array name="org_alias_types">
+        <item>Site</item>
+        <item>Destino</item>
+        <item>Apelido de aplicativo</item>
+    </string-array>
 </resources>

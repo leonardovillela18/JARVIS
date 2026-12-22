@@ -1,5 +1,7 @@
 # Comandos locais no Android
 
+Antes da interpretação nativa, o Chat e a voz reconhecem as operações de organização, perfil, contas, celular e sequências. Ações disponíveis em uma sequência passam pelo executor de ferramentas. [Comandos e validação](ORGANIZATION.md)
+
 O microfone e o envio de texto funcionam sem importar a Llama. O `LocalCommandEngine` interpreta frases explícitas em pt-BR, normaliza acentos e encaminha chamadas tipadas ao orquestrador. O mesmo executor aplica esquema, confirmação, permissões e presença em primeiro plano. Uma frase desconhecida só chega ao modelo quando a variante selecionada está instalada. A escuta por voz ainda depende do reconhecedor do aparelho e a resposta falada da voz disponível em TextToSpeech. A rota de reconhecimento do sistema, quando habilitada pelo usuário, pode enviar áudio ao provedor.
 
 | Comando de exemplo | Comportamento |

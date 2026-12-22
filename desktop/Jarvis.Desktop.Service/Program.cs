@@ -84,6 +84,7 @@ sealed class MonitorService : ServiceBase
                     if (!Status.Valid(request[0])) { Audit("Solicitação inválida recusada."); continue; }
                     if (request[0] == 4)
                     {
+                        timeout.CancelAfter(27000);
                         await network.Poll(pipe,timeout.Token);
                         continue;
                     }

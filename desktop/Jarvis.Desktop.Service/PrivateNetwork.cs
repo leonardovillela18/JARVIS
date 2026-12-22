@@ -128,7 +128,7 @@ sealed partial class PrivateNetwork(RegistryKey policy, Action<string> audit,Con
                 using var client = await listener.AcceptTcpClientAsync(limit.Token);
                 var address = ((IPEndPoint)client.Client.RemoteEndPoint!).Address.ToString();
                 if (!peers.Contains(address) || !Allowed()) continue;
-                limit.CancelAfter(8000);
+                limit.CancelAfter(32000);
                 bool ok = await RemoteChannel.Serve(client.GetStream(),cert,access,address,limit.Token);
                 State = $"{ip} • {(ok ? "Último contato" : "Recusado")} {DateTime.Now:T}";
                 if (ok) lastContact = DateTime.UtcNow;

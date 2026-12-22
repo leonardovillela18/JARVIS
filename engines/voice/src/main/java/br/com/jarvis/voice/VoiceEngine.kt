@@ -3,12 +3,12 @@ package br.com.jarvis.voice
 enum class OfflineRecognition { Installed, ServiceAvailable, MissingLanguage, Unavailable }
 enum class RecognitionRoute { OnDevice, System }
 enum class VoiceFailure {
-    Permission, Unavailable, LocalUnavailable, Language, NoSpeech, Network, Disconnected, Audio, Timeout, Service;
+    Busy, Limited, Client, Server, Uncertain, Permission, Unavailable, LocalUnavailable, Language, NoSpeech, Network, Disconnected, Audio, Timeout, Service;
 
     val allowsAlternative: Boolean
         get() = when (this) {
-            Unavailable, LocalUnavailable, Language, Network, Disconnected, Timeout, Service -> true
-            Permission, NoSpeech, Audio -> false
+            Server, Client, Unavailable, LocalUnavailable, Language, Network, Disconnected, Timeout, Service -> true
+            Busy, Limited, Uncertain, Permission, NoSpeech, Audio -> false
         }
 }
 
@@ -25,11 +25,14 @@ data class VoiceSupport(val offline: OfflineRecognition, val systemAvailable: Bo
 
 /** One explicitly started utterance. Cancellation releases capture before returning. */
 interface VoiceEngine {
+    suspend fun recorded(pcm: ByteArray): String? = null
     suspend fun support(): VoiceSupport
     suspend fun recognize(
         route: RecognitionRoute,
         onListening: () -> Unit,
         onPartial: (String) -> Unit,
         onSpeechEnded: () -> Unit,
+        hints: List<String> = emptyList(),
+        timeoutMs: Long = 30_000,
     ): String
 }

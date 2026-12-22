@@ -58,13 +58,14 @@ internal enum class Destination(val label: Int) {
     Devices(R.string.nav_devices),
     Computers(R.string.nav_computers),
     Memories(R.string.nav_memories),
+    Organization(R.string.org_name),
     Settings(R.string.nav_settings),
     Diagnostics(R.string.nav_diagnostics),
     More(R.string.nav_more),
 }
 
 private val compactTabs = listOf(Destination.Home, Destination.Chat, Destination.Skills, Destination.More)
-private val secondaryDestinations = listOf(Destination.Computers, Destination.Devices, Destination.Memories, Destination.Settings, Destination.Diagnostics)
+private val secondaryDestinations = listOf(Destination.Organization, Destination.Computers, Destination.Devices, Destination.Memories, Destination.Settings, Destination.Diagnostics)
 
 @Composable
 internal fun JarvisApp(
@@ -97,6 +98,7 @@ internal fun JarvisApp(
         }
     }
 
+    br.com.jarvis.vision.DocumentExport(vision.queries)
     val scanner by vision.controls.collectAsStateWithLifecycle()
     if (scanner.open) {
         br.com.jarvis.vision.VisionScreen(vision, chatState.voice.phase == br.com.jarvis.VoicePhase.Listening,
@@ -176,6 +178,7 @@ internal fun JarvisApp(
                             Destination.Skills -> NativeSkills(chatState, chat::testTool, chat::stopVoice)
                             Destination.Devices -> devices()
                             Destination.Computers -> ComputersScreen()
+                            Destination.Organization -> OrganizationScreen(chat)
                             Destination.Memories -> memories()
                             Destination.Settings -> {
                                 providers()

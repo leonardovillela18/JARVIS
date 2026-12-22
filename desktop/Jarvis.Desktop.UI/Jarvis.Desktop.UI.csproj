@@ -4,6 +4,9 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="System.Management" Version="10.0.0" />
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
     <ProjectReference Include="../Jarvis.Desktop.Core/Jarvis.Desktop.Core.csproj" />
     <ProjectReference Include="../Jarvis.Desktop.Protocol/Jarvis.Desktop.Protocol.csproj" />
   </ItemGroup>

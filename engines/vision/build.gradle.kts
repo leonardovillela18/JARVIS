@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.vision.media)
     implementation(libs.vision.face)
     implementation(libs.vision.ocr)
+    implementation(libs.vision.barcode)
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
 }

@@ -1,6 +1,10 @@
 package br.com.jarvis
 
 import android.app.Application
+import android.content.Intent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import android.app.KeyguardManager
 import br.com.jarvis.ai.ExecuTorchAIEngine
 import br.com.jarvis.hybrid.HybridAIEngine
@@ -19,14 +23,50 @@ import br.com.jarvis.update.UpdateEngine
 import br.com.jarvis.update.UpdateStatus
 
 class JarvisApplication : Application() {
-    val vision = br.com.jarvis.vision.VisionEngine()
+    internal val phone by lazy { PhoneTools(this) }
+    internal val organizer by lazy {
+        OrganizationTools(br.com.jarvis.tasks.Organization.get(this), br.com.jarvis.memory.PersonalProfile(memory))
+    }
+    val vision by lazy {
+        br.com.jarvis.vision.VisionEngine().also { camera ->
+            camera.queries.saveNote = { text ->
+                organizer.store.save(br.com.jarvis.tasks.Entry(kind = "nota", title = text))
+            }
+            camera.queries.readText = { text ->
+                assistantVoice.audio.useAudio {
+                    assistantVoice.audio.playback { speechEngine.speak(text, assistantVoice.store.settings.value.speech) {} }
+                }
+            }
+        }
+    }
     val desktops by lazy { br.com.jarvis.desktop.DesktopConnectionManager(this) }
     val remoteDesktop by lazy {
         br.com.jarvis.remote.RemoteDesktopEngine(desktops::remoteHost, listOf(
             br.com.jarvis.remote.RustDeskProvider(this), br.com.jarvis.remote.RdpProvider(this),
         ))
     }
-    internal val assistantVoice = AssistantVoice()
+    internal val assistantVoice by lazy {
+        AssistantVoice(VoiceStore(memory)) {
+            withContext(Dispatchers.IO) {
+                try {
+                    val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    val apps = packageManager.queryIntentActivities(launcher, 0).take(40)
+                        .map { it.loadLabel(packageManager).toString().take(60) }
+                    val aliases = if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) ==
+                        android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        memory.observe(br.com.jarvis.memory.MemoryKind.Preference, 200).first()
+                            .filter { !it.recall && it.title.startsWith("Apelido de contato: ") }
+                            .take(10).flatMap { listOf(it.title.substringAfter(": "), it.text) }
+                    } else emptyList()
+                    aliases + apps
+                } catch (cancel: kotlinx.coroutines.CancellationException) {
+                    throw cancel
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+        }
+    }
     val memory by lazy { RoomMemoryRepository(this) }
     val models by lazy { ModelManager(this) }
     val aiEngine by lazy { HybridAIEngine(this, ExecuTorchAIEngine(this, models)) }
@@ -36,7 +76,7 @@ class JarvisApplication : Application() {
     val internet by lazy { InternetSession() }
     val updates by lazy { UpdateEngine.get(this) }
     var toolForeground = false
-    val agent by lazy {
+    private val runtime by lazy {
         val tools = AndroidTools(this, memory, assistantVoice::offerAppFollowUp)
         val native = AndroidNativeTools(this, memory, { toolForeground }) {
             if (!updates.state.value.configured) {
@@ -72,15 +112,21 @@ class JarvisApplication : Application() {
                     else -> error("Ação inválida")
                 }, pc)
             }.definitions() + SmartHomeTools(smartHome).definitions() + InternetTools(internet).definitions() + native.definitions() +
-                VisionCommandHandler(this, vision, aiEngine).definitions(),
+                VisionCommandHandler(this, vision, aiEngine).definitions() + phone.definitions() + organizer.definitions() +
+                WorkComputer(desktops, smartHome) {
+                    toolForeground && !getSystemService(KeyguardManager::class.java).isDeviceLocked
+                }.definitions(),
         )
+        val executor = ToolExecutor(registry, tools.permissions(), {
+            toolForeground && !getSystemService(KeyguardManager::class.java).isDeviceLocked
+        })
         AgentOrchestrator(
-            aiEngine, registry, ToolExecutor(registry, tools.permissions(), {
-                toolForeground && !getSystemService(KeyguardManager::class.java).isDeviceLocked
-            }),
+            aiEngine, registry, executor,
             memory = memory,
             audit = { name, status -> if (aiEngine.technicalHistory.value) memory.recordTool(name, status) },
             localCommands = LocalCommandEngine(visualActive = { vision.controls.value.open }),
-        )
+        ) to Expansion(organizer, phone::command, registry, executor)
     }
+    val agent get() = runtime.first
+    internal val expansion get() = runtime.second
 }

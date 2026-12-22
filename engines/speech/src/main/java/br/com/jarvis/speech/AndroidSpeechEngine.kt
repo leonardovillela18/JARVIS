@@ -9,6 +9,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -21,6 +22,35 @@ class AndroidSpeechEngine(context: Context) : SpeechEngine {
 
     override suspend fun speak(text: String, options: SpeechOptions, onStarted: () -> Unit) {
         if (text.isBlank()) return
+        val audio = app.getSystemService(android.media.AudioManager::class.java)
+        val loss = CompletableDeferred<Unit>()
+        val request = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener { change ->
+                if (change < 0) loss.complete(Unit)
+            }.build()
+        if (audio.requestAudioFocus(request) != android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            throw SpeechException(SpeechFailure.Playback)
+        }
+        try {
+            kotlinx.coroutines.coroutineScope {
+                val watch = launch {
+                    loss.await()
+                    throw SpeechException(SpeechFailure.Playback)
+                }
+                try {
+                    playChunks(text, options, onStarted)
+                } finally {
+                    watch.cancel()
+                }
+            }
+        } finally {
+            audio.abandonAudioFocusRequest(request)
+        }
+    }
+
+    private suspend fun playChunks(text: String, options: SpeechOptions, onStarted: () -> Unit) {
         withEngine {
             val voices = localVoices()
             val target = if (options.voiceId == null) voices.firstOrNull() else voices.find { it.name == options.voiceId }

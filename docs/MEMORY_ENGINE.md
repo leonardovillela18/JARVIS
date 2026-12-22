@@ -1,5 +1,7 @@
 # Memory Engine
 
+Perfil pessoal usa preferências com prefixo reservado, criptografia do repositório e recuperação automática desativada. Os campos são editáveis em Mais → Organização. A agenda de tarefas, notas e rotinas fica em outro banco privado, sem a camada de criptografia do perfil. [Comandos e validação](ORGANIZATION.md)
+
 Abra **Mais → Memórias** em uma janela compacta ou **Memórias** na barra lateral de uma janela ampla. Escolha uma categoria para consultar os registros, pesquisar nos itens carregados ou carregar mais. Ações de exclusão e exportação mostram uma confirmação. As categorias editáveis aceitam novos registros e alterações de título e conteúdo. Conversas e resultados de ferramentas são registros do que ocorreu e podem ser consultados, exportados ou excluídos.
 
 | Categoria | Origem e uso |

@@ -93,6 +93,9 @@ internal fun BoxScope.QueryPanel(queries: VisionQueryEngine, busy: Boolean, ask:
                 if (session != null) Text(session.question)
                 session?.reply?.let { reply ->
                     Text(reply.answer)
+                    if (session.document != null && session.photo != null) {
+                        DocumentActions(queries, session.document, session.photo, session.barcode, busy, ask)
+                    }
                     reply.regions.forEachIndexed { index, region ->
                         val number = if (region.marker(index) != null) "${index + 1}." else "•"
                         Text("$number ${region.name} — ${region.description}")

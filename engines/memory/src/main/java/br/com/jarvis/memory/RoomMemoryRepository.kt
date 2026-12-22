@@ -40,6 +40,12 @@ internal interface PreferenceDao {
     @Query("DELETE FROM preferences WHERE name LIKE 'appearance:accent:%'")
     suspend fun clearAccent()
 
+    @Query("SELECT name FROM preferences WHERE name LIKE :pattern LIMIT 1")
+    suspend fun voiceValue(pattern: String): String?
+
+    @Query("DELETE FROM preferences WHERE name LIKE :pattern")
+    suspend fun clearVoice(pattern: String)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(preference: Preference)
 }
@@ -62,6 +68,24 @@ class RoomMemoryRepository(context: Context) : MemoryRepository, AssistantMemory
     ).addMigrations(createLegacyTable, migrateLegacy()).build()
     private val preferences = database.preferences()
     private val records = database.records()
+
+    enum class VoiceSlot { Settings, Profile }
+
+    suspend fun loadVoice(slot: VoiceSlot): ByteArray? = withContext(Dispatchers.IO) {
+        val prefix = "voice:v1:$slot:"
+        preferences.voiceValue("$prefix%")?.let {
+            cipher.decrypt(prefix, java.util.Base64.getDecoder().decode(it.removePrefix(prefix)))
+        }
+    }
+
+    suspend fun saveVoice(slot: VoiceSlot, data: ByteArray?) = database.withTransaction {
+        val prefix = "voice:v1:$slot:"
+        preferences.clearVoice("$prefix%")
+        if (data != null) {
+            val value = java.util.Base64.getEncoder().encodeToString(cipher.encrypt(prefix, data))
+            preferences.insert(Preference(prefix + value))
+        }
+    }
 
     override val introductionAcknowledged = preferences.contains("introduction_acknowledged")
     override val accentColor = preferences.observeAccent().map { it?.removePrefix("appearance:accent:") }

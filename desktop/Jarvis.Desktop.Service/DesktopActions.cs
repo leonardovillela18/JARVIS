@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 sealed partial class PrivateNetwork
 {
-    record Pending(string Owner,string Action,long Until,TaskCompletionSource<byte> Reply);
+    record Pending(string Owner,string Action,long Until,TaskCompletionSource<byte> Reply, TaskCompletionSource<string> Detail);
     Pending? pending;
     readonly Dictionary<string,long> lastRequest = new();
 
@@ -23,6 +23,16 @@ sealed partial class PrivateNetwork
         await pipe.WriteAsync(System.Text.Encoding.ASCII.GetBytes(job.Action+"\n"),token);
         byte[] reply = new byte[1];
         await pipe.ReadExactlyAsync(reply,token);
+        if(reply[0]==254 && job.Action.StartsWith('!'))
+        {
+            byte[] length=new byte[4];
+            await pipe.ReadExactlyAsync(length,token);
+            int size=BitConverter.ToInt32(length);
+            if(size is <1 or >240000) return;
+            byte[] bytes=new byte[size];
+            await pipe.ReadExactlyAsync(bytes,token);
+            job.Detail.SetResult(System.Text.Encoding.UTF8.GetString(bytes));
+        }
         job.Reply.TrySetResult(reply[0]);
     }
 
@@ -89,20 +99,28 @@ sealed partial class PrivateNetwork
         var session = Session();
         if (session != "sessão ativa") return Fail($"Ação exige sessão desbloqueada. Estado: {session}.");
         // Persist before delivery. Never retry an uncertain effect.
-        string effect = device.Id+":"+action;
-        if (action != "apps" && lastRequest.TryGetValue(effect,out long last) && Environment.TickCount64-last < 10000)
+        var control=Control.Parse(action);
+        string effect = device.Id+":"+(control?.Verb??action);
+        if(control!=null && lastRequest.TryGetValue(effect,out var previous) && Environment.TickCount64-previous<50)
+            return Fail("Aguarde antes de repetir a ação.");
+        if (action != "apps" && control==null && lastRequest.TryGetValue(effect,out long last) && Environment.TickCount64-last < 10000)
             return Fail("Ação repetida em menos de dez segundos.");
         var key = "Requests."+device.Id;
         var recent = policy.GetValue(key) as string[] ?? [];
-        if (recent.Contains(parts[0])) return Fail("Solicitação duplicada.");
+        if (recent.Contains(parts[0],StringComparer.OrdinalIgnoreCase)) return Fail("Solicitação duplicada.");
         policy.SetValue(key,recent.TakeLast(127).Append(parts[0]).ToArray());
         policy.Flush();
         lastRequest[effect] = Environment.TickCount64;
-        var job = new Pending(device.Owner,action,Environment.TickCount64+2400,new());
+        var job = new Pending(device.Owner,control==null?action:"!"+device.Id+":"+action,Environment.TickCount64+2400,new(),new());
         Volatile.Write(ref pending,job);
         try
         {
-            if (!job.Reply.Task.Wait(4000)) return Fail("Sem resposta do painel do proprietário. Efeito desconhecido.");
+            if (!job.Reply.Task.Wait(control==null?4000:26000)) return Fail("Sem resposta do painel do proprietário. Efeito desconhecido.");
+            if(control!=null) {
+                if(!job.Detail.Task.IsCompletedSuccessfully) return Fail("Atualize e abra o painel Desktop.");
+                var result=job.Detail.Task.Result;
+                return result.StartsWith('+')?Ok(result[1..]):Fail(result[1..]);
+            }
             return job.Reply.Task.Result switch {
                 1 => Ok(action switch {
                     "restart" => "Reinicialização solicitada ao Windows. Conclusão não verificada.",

@@ -29,7 +29,7 @@ partial class Dashboard : Window
     static SolidColorBrush ColorOf(string hex) => new((Color)ColorConverter.ConvertFromString("#"+hex));
     static readonly Brush Cyan = ColorOf("64E9FF"), Muted = ColorOf("A5B8C7"), PanelInk = ColorOf("111922");
     readonly string[] pages = ["Painel principal","Hardware","Dispositivos autorizados","Acesso remoto",
-        "Histórico de atividades","Segurança","Configurações","Configurar acesso"];
+        "Histórico de atividades","Segurança","Configurações","Configurar acesso","Desktop Control"];
     readonly StackPanel body = new();
     readonly List<Button> links = [];
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
@@ -153,6 +153,7 @@ partial class Dashboard : Window
                 Card("Conta do serviço","LocalService • Sem acesso à área de trabalho");
                 body.Children.Add(ActionButton("Interromper serviço…",StopMonitor));
                 break;
+            case 8: ControlPanel(); break;
             case 7:
                 Setup();
                 break;
@@ -225,8 +226,10 @@ partial class Dashboard : Window
         while (!token.IsCancellationRequested)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(1800);
-            try { await Status.Poll(timeout.Token,action=>Execute(action,timeout.Token)); }
+            timeout.CancelAfter(25500);
+            try { var job=await Status.Poll(timeout.Token,action=>Execute(action,timeout.Token),line=>Detailed(line,timeout.Token));
+                if(job.StartsWith('!'))continue;
+            }
             catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException) { }
             await Task.Delay(750,token);
         }

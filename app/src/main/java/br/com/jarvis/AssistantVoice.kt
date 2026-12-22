@@ -47,9 +47,13 @@ internal enum class WakeState { Off, Training, Active, Failed }
 internal enum class WakeChoice(val label: Int) {
     Portuguese(R.string.wake_portuguese),
     English(R.string.wake_english),
+    Oi(R.string.wake_oi),
+    Hey(R.string.wake_hey),
+    Short(R.string.wake_short),
 }
 
 internal enum class WakeDiagnostic(val label: Int) {
+    Separate(R.string.audio_separate),
     Testing(R.string.wake_verify_wait),
     Matched(R.string.wake_verify_match),
     NoMatch(R.string.wake_verify_miss),
@@ -63,7 +67,10 @@ internal enum class WakeDiagnostic(val label: Int) {
     LaunchFailed(R.string.wake_launch_error),
 }
 
-internal class AssistantVoice {
+internal class AssistantVoice(val store: VoiceStore, val appHints: suspend () -> List<String>) {
+    val audio = AudioSession()
+    val paused = MutableStateFlow(false)
+    var rememberProfile = false
     private val mutableState = MutableStateFlow(WakeState.Off)
     val state = mutableState.asStateFlow()
     private val mutableReady = MutableStateFlow(false)
@@ -80,8 +87,9 @@ internal class AssistantVoice {
     private var service: JarvisAssistantService? = null
     var profile: WakePhrase? = null
         private set
-    private data class Ticket(val token: String, val expiry: Long, val navigateHome: Boolean)
-    private var ticket: Ticket? = null
+    internal data class Invocation(val navigateHome: Boolean, val command: String?)
+    private var pendingCommand: Pair<String, String>? = null
+    private val tickets = InvocationTickets { SystemClock.elapsedRealtime() }
     internal data class AppFollowUp(val packageName: String, val expiresAt: Long)
     private var followUp: AppFollowUp? = null
     private val mutableYouTubeControls = MutableStateFlow<YouTubeAccessibilityService?>(null)
@@ -108,15 +116,20 @@ internal class AssistantVoice {
     }
 
     fun report(value: WakeDiagnostic?) {
+        if (value == WakeDiagnostic.LaunchFailed) pendingCommand = null
         mutableDiagnostic.value = value
     }
 
-    fun showAssistant(navigateHome: Boolean = false): Boolean {
+    fun showAssistant(navigateHome: Boolean = false, command: String? = null): Boolean {
         if (diagnostic.value == WakeDiagnostic.Launching) return false
         val active = service ?: run { report(WakeDiagnostic.Service); return false }
         report(WakeDiagnostic.Launching)
         return try {
-            active.showSession(Bundle().apply { putBoolean(EXTRA_NAVIGATE_HOME, navigateHome) }, 0)
+            pendingCommand = command?.let { UUID.randomUUID().toString() to it }
+            active.showSession(Bundle().apply {
+                putBoolean(EXTRA_NAVIGATE_HOME, navigateHome)
+                putString(EXTRA_COMMAND_ID, pendingCommand?.first)
+            }, 0)
             true
         } catch (_: RuntimeException) {
             report(WakeDiagnostic.LaunchFailed)
@@ -140,27 +153,30 @@ internal class AssistantVoice {
         followUp = null
     }
 
-    fun issueTicket(navigateHome: Boolean): String = UUID.randomUUID().toString().also {
-        ticket = Ticket(it, SystemClock.elapsedRealtime() + 8_000, navigateHome)
+    fun issueTicket(navigateHome: Boolean, commandId: String?): String {
+        val command = pendingCommand?.takeIf { pair -> pair.first == commandId }?.second
+        pendingCommand = null
+        return tickets.issue(Invocation(navigateHome, command))
     }
 
-    fun consumeTicket(value: String?): Boolean? {
-        val pending = ticket ?: return null
-        if (value != pending.token) return null
-        ticket = null
-        val fresh = SystemClock.elapsedRealtime() <= pending.expiry
-        report(if (fresh) WakeDiagnostic.Opened else WakeDiagnostic.LaunchFailed)
-        return pending.navigateHome.takeIf { fresh }
-    }
+    fun consumeTicket(value: String?): Invocation? = tickets.consume(value)?.also { report(WakeDiagnostic.Opened) }
 
-    suspend fun train(): Boolean {
+    suspend fun train(restore: Boolean): Boolean = audio.useAudio {
+        if (restore) {
+            val choice = store.saved.value ?: return@useAudio false
+            select(choice)
+            mutableState.value = WakeState.Training
+            profile = store.restore()
+            if (profile == null) stop(failed = true)
+            return@useAudio profile != null
+        }
         mutableState.value = WakeState.Training
         mutableSamples.value = 0
         report(null)
         val examples = mutableListOf<List<FloatArray>>()
         try {
             val completed = withTimeoutOrNull(25_000) {
-                listenForWakeSamples { sample ->
+                listenForWakeSamples(store.settings.value.noise) { sample ->
                     examples.add(sample)
                     mutableSamples.value = examples.size
                     examples.size == WakePhrase.EXAMPLE_COUNT
@@ -169,20 +185,27 @@ internal class AssistantVoice {
             } == true
             profile = if (completed) WakePhrase.enroll(examples) else null
             if (profile == null) report(if (completed) WakeDiagnostic.Inconsistent else WakeDiagnostic.NoSamples)
-            return profile != null
+            if (rememberProfile && profile != null) {
+                store.save(choice.value, profile)
+                rememberProfile = false
+            }
+            profile != null
         } finally {
             mutableState.value = if (profile == null) WakeState.Failed else WakeState.Training
         }
     }
 
-    fun active() { mutableState.value = WakeState.Active }
+    fun active() { paused.value = false; mutableState.value = WakeState.Active }
 
     suspend fun verifyPhrase() {
         val current = profile ?: return
         report(WakeDiagnostic.Testing)
         try {
             val matched = withTimeoutOrNull(10_000) {
-                listenForWakeSamples(current::matches)
+                audio.useAudio {
+                    val settings = store.settings.value
+                    listenForWakeSamples(settings.noise, calibrate = settings.calibrate) { current.matches(it, settings.sensitivity) }
+                }
                 true
             } == true
             report(if (matched) WakeDiagnostic.Matched else WakeDiagnostic.NoMatch)
@@ -191,15 +214,22 @@ internal class AssistantVoice {
         }
     }
 
-    fun stop(failed: Boolean = false, reason: WakeDiagnostic? = null) {
-        profile = null
-        ticket = null
+    fun clearSession() {
+        pendingCommand = null
+        tickets.clear()
         followUp = null
+    }
+
+    fun stop(failed: Boolean = false, reason: WakeDiagnostic? = null) {
+        paused.value = false
+        profile = null
+        clearSession()
         report(reason)
         mutableState.value = if (failed) WakeState.Failed else WakeState.Off
     }
 
     companion object {
+        const val EXTRA_COMMAND_ID = "br.com.jarvis.assistant.COMMAND_ID"
         const val EXTRA_TICKET = "br.com.jarvis.assistant.TICKET"
         const val EXTRA_NAVIGATE_HOME = "br.com.jarvis.assistant.NAVIGATE_HOME"
 
@@ -251,7 +281,8 @@ class JarvisSessionService : VoiceInteractionSessionService() {
                         startAssistantActivity(Intent(this@JarvisSessionService, MainActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                             .putExtra(AssistantVoice.EXTRA_TICKET,
-                                voice.issueTicket(args?.getBoolean(AssistantVoice.EXTRA_NAVIGATE_HOME) == true)))
+                                voice.issueTicket(args?.getBoolean(AssistantVoice.EXTRA_NAVIGATE_HOME) == true,
+                                    args?.getString(AssistantVoice.EXTRA_COMMAND_ID))))
                     } catch (_: RuntimeException) {
                         voice.report(WakeDiagnostic.LaunchFailed)
                     }
@@ -265,10 +296,14 @@ class JarvisWakeService : Service() {
     private val voice get() = (application as JarvisApplication).assistantVoice
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var listener: Job? = null
-    private val unlocked = MutableStateFlow(false)
+    private val screen = MutableStateFlow(Screen(false, true))
+    private val call = MutableStateFlow(false)
+    private val modeListener = android.media.AudioManager.OnModeChangedListener { mode ->
+        call.value = mode != android.media.AudioManager.MODE_NORMAL
+    }
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            unlocked.value = intent.action != Intent.ACTION_SCREEN_OFF && screenAvailable()
+            screen.value = currentScreen()
         }
     }
     private var receiverRegistered = false
@@ -282,18 +317,30 @@ class JarvisWakeService : Service() {
         }
         registerReceiver(screenReceiver, filter)
         receiverRegistered = true
-        unlocked.value = screenAvailable()
+        val manager = getSystemService(android.media.AudioManager::class.java)
+        call.value = manager.mode != android.media.AudioManager.MODE_NORMAL
+        manager.addOnModeChangedListener(mainExecutor, modeListener)
+        screen.value = currentScreen()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP || voice.profile == null || !AssistantVoice.selected(this)) {
+            voice.audio.interrupt()
+            listener?.cancel()
+            listener = null
             voice.stop()
             stopSelf()
             return START_NOT_STICKY
         }
         try {
+            if (intent?.action == PAUSE) {
+                voice.paused.value = true
+                voice.audio.interrupt()
+                voice.clearSession()
+            }
+            if (intent?.action == RESUME) voice.paused.value = false
             val notice = notification()
             val manager = getSystemService(NotificationManager::class.java)
             if (!manager.areNotificationsEnabled() ||
@@ -304,53 +351,169 @@ class JarvisWakeService : Service() {
                 return START_NOT_STICKY
             }
             startForeground(NOTIFICATION, notice, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        } catch (_: SecurityException) {
+        } catch (_: RuntimeException) {
             voice.stop(failed = true, reason = WakeDiagnostic.Microphone)
             stopSelf()
             return START_NOT_STICKY
         }
         if (listener == null) {
             voice.active()
-            listener = scope.launch {
-                combine(voice.activityVisible, unlocked) { visible, ready -> !visible && ready }
-                    .collectLatest { canListen ->
-                        if (canListen) listen()
+            scope.launch {
+                voice.audio.metrics.collect { stats ->
+                    if (stats.phase != AudioPhase.Disabled && voice.state.value == WakeState.Active) {
+                        try {
+                            getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification())
+                        } catch (_: SecurityException) {
+                            voice.stop(failed = true, reason = WakeDiagnostic.Notification)
+                            stopSelf()
+                        }
                     }
+                }
+            }
+            listener = scope.launch {
+                val suspended = combine(voice.paused, call) { paused, calling -> paused || calling }
+                combine(voice.activityVisible, screen, suspended, voice.audio.demand, voice.store.settings) {
+                        visible, state, paused, demand, settings ->
+                    (state to visible).takeIf { !paused && demand == 0 && state.allowed(settings) }
+                }.collectLatest { state ->
+                    if (state != null) monitor(state.first, state.second)
+                    else if (voice.audio.demand.value == 0) voice.audio.phase(AudioPhase.Paused)
+                }
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun screenAvailable(): Boolean = getSystemService(PowerManager::class.java).isInteractive &&
-        !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    private fun screenAvailable(): Boolean = currentScreen().open
 
-    private suspend fun listen() {
-        try {
-            val followUp = voice.takeAppFollowUp()
-            when (followUp?.packageName) {
-                GOOGLE_MAPS_PACKAGE -> if (listenForMapsFollowUp(followUp.expiresAt - SystemClock.elapsedRealtime())) {
-                    waitForAssistantLaunch()
+    private fun currentScreen() = Screen(getSystemService(PowerManager::class.java).isInteractive,
+        getSystemService(KeyguardManager::class.java).run { isKeyguardLocked || isDeviceLocked })
+
+    private suspend fun monitor(state: Screen, visible: Boolean) {
+        var failures = 0
+        while (AssistantVoice.selected(this) && voice.state.value == WakeState.Active) {
+            try {
+                voice.audio.useAudio(background = true) {
+                    if (state.open && !visible) {
+                        val followUp = voice.takeAppFollowUp()
+                        when (followUp?.packageName) {
+                            GOOGLE_MAPS_PACKAGE -> if (listenForMapsFollowUp(followUp.expiresAt - SystemClock.elapsedRealtime())) {
+                                waitForAssistantLaunch()
+                                delay(1800)
+                                return@useAudio
+                            }
+                            YOUTUBE_PACKAGE -> listenForYouTube(followUp.expiresAt)
+                        }
+                    }
+                    val phrase = voice.profile ?: return@useAudio
+                    val prefs = voice.store.settings.value
+                    val manager = getSystemService(android.media.AudioManager::class.java)
+                    check(manager.mode == android.media.AudioManager.MODE_NORMAL)
+                    voice.audio.phase(AudioPhase.Waiting)
+                    val combined = state.open && prefs.combined && android.os.Build.VERSION.SDK_INT >= 33
+                    val pcm = listenForWakeSamples(prefs.noise, listOf(3.2, 2.5, 2.1)[prefs.energy],
+                        calibrate = prefs.calibrate,
+                        prefix = if (combined) { frames -> phrase.prefix(frames, prefs.sensitivity) } else null,
+                    ) { phrase.matches(it, prefs.sensitivity) }
+                    val command = if (pcm == null) null else try {
+                        voice.audio.phase(AudioPhase.Transcribing)
+                        val started = System.nanoTime()
+                        val result = (application as JarvisApplication).voiceEngine.recorded(pcm)
+                        if (result != null) voice.audio.transcribed((System.nanoTime() - started) / 1_000_000)
+                        result?.let { br.com.jarvis.voice.afterWake(it, getString(voice.choice.value.label)) }
+                    } finally {
+                        pcm.fill(0)
+                    }
+                    if (pcm != null && command == null) {
+                        voice.report(WakeDiagnostic.Separate)
+                        delay(600)
+                        return@useAudio
+                    }
+                    if (currentScreen() != state || voice.activityVisible.value != visible || voice.paused.value ||
+                        !AssistantVoice.selected(this)) return@useAudio
+                    voice.audio.activated()
+                    failures = 0
+                    feedback(prefs)
+                    if (!state.open) {
+                        restrictedTurn(prefs)
+                    } else if (screenAvailable() && voice.showAssistant(command = command)) {
+                        waitForAssistantLaunch()
+                    }
+                    delay(1800)
                 }
-                YOUTUBE_PACKAGE -> listenForYouTube(followUp.expiresAt)
-            }
-            while (screenAvailable() && AssistantVoice.selected(this)) {
-                val phrase = voice.profile ?: return
-                listenForWakeSamples(phrase::matches)
-                if (screenAvailable() && !voice.activityVisible.value && voice.showAssistant()) {
-                    waitForAssistantLaunch()
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (failure: Exception) {
+                voice.audio.failed((failure as? VoiceException)?.androidCode)
+                if (++failures > 3 || failure is SecurityException) {
+                    voice.stop(failed = true, reason = WakeDiagnostic.Microphone)
+                    stopSelf()
+                    return
                 }
-                delay(1_800)
+                voice.audio.phase(AudioPhase.Recovering)
+                delay(1000L shl failures)
             }
-        } catch (error: RuntimeException) {
-            if (error is kotlinx.coroutines.CancellationException) throw error
-            voice.stop(failed = true, reason = WakeDiagnostic.Microphone)
-            stopSelf()
+        }
+    }
+
+    private suspend fun feedback(prefs: VoicePreferences) {
+        if (prefs.vibrate) {
+            getSystemService(android.os.VibratorManager::class.java).defaultVibrator.vibrate(
+                android.os.VibrationEffect.createOneShot(70, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+        if (prefs.tone) {
+            val tone = runCatching { android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 45) }
+                .getOrNull() ?: return
+            try {
+                tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP, 100)
+                delay(160)
+            } finally {
+                tone.release()
+            }
+        }
+    }
+
+    private suspend fun restrictedTurn(prefs: VoicePreferences) {
+        val app = application as JarvisApplication
+        val answer = if (!prefs.locked) getString(R.string.lock_unlock)
+        else if (app.voiceEngine.support().route(false) != RecognitionRoute.OnDevice) {
+            getString(R.string.voice_local_required)
+        } else {
+            voice.audio.phase(AudioPhase.Listening)
+            val text = try {
+                withTimeoutOrNull(12_000) {
+                    app.voiceEngine.recognize(RecognitionRoute.OnDevice, {}, {}, { voice.audio.phase(AudioPhase.Transcribing) })
+                } ?: return
+            } catch (failure: VoiceException) {
+                voice.audio.failed(failure.androidCode)
+                return
+            }
+            when (val command = safeCommand(text)) {
+                "time" -> android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date())
+                "date" -> android.text.format.DateFormat.getLongDateFormat(this).format(java.util.Date())
+                "battery" -> {
+                    val level = getSystemService(android.os.BatteryManager::class.java)
+                        .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                    if (level !in 0..100) return
+                    getString(R.string.lock_battery, level)
+                }
+                null -> getString(R.string.lock_unlock)
+                else -> command
+            }
+        }
+        if (prefs.replies) {
+            try {
+                voice.audio.playback { app.speechEngine.speak(answer, prefs.speech) {} }
+            } catch (_: br.com.jarvis.speech.SpeechException) {
+                voice.audio.failed()
+            }
         }
     }
 
     private suspend fun listenForYouTube(launchDeadline: Long) {
         val controls = voice.youtubeControls ?: return
         val engine = (application as JarvisApplication).voiceEngine
+        voice.audio.phase(AudioPhase.FollowUp)
         if (engine.support().route(allowSystem = false) != RecognitionRoute.OnDevice) {
             Toast.makeText(this, R.string.youtube_local_unavailable, Toast.LENGTH_LONG).show()
             return
@@ -412,14 +575,25 @@ class JarvisWakeService : Service() {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.wake_title), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, 0, Intent(this, JarvisWakeService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE)
+        val paused = voice.paused.value
+        val toggle = PendingIntent.getService(this, 1, Intent(this, JarvisWakeService::class.java)
+            .setAction(if (paused) RESUME else PAUSE), PendingIntent.FLAG_IMMUTABLE)
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(getString(R.string.wake_active))
-            .setContentText(getString(R.string.wake_notice))
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(when {
+                paused -> getString(R.string.audio_pause)
+                voice.audio.metrics.value.phase in setOf(AudioPhase.Waiting, AudioPhase.Disabled) ->
+                    getString(R.string.wake_notice, getString(voice.choice.value.label))
+                else -> getString(voice.audio.metrics.value.phase.label)
+            })
             .setContentIntent(open)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(Notification.Action.Builder(null, getString(if (paused) R.string.wake_resume else R.string.wake_pause), toggle).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.wake_open), open).build())
             .addAction(Notification.Action.Builder(null, getString(R.string.wake_stop), stop).build())
             .build()
     }
@@ -427,12 +601,16 @@ class JarvisWakeService : Service() {
     override fun onDestroy() {
         scope.cancel()
         if (receiverRegistered) unregisterReceiver(screenReceiver)
+        getSystemService(android.media.AudioManager::class.java).removeOnModeChangedListener(modeListener)
         if (voice.state.value == WakeState.Active) voice.stop()
+        if (voice.audio.demand.value == 0) voice.audio.phase(AudioPhase.Disabled)
         super.onDestroy()
     }
 
     private companion object {
         const val CHANNEL = "jarvis-wake"
+        const val PAUSE = "br.com.jarvis.assistant.PAUSE"
+        const val RESUME = "br.com.jarvis.assistant.RESUME"
         const val STOP = "br.com.jarvis.assistant.STOP"
         const val NOTIFICATION = 7004
     }

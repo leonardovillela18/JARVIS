@@ -19,6 +19,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.jarvis.VoicePreferences
 import br.com.jarvis.ChatState
 import br.com.jarvis.ChatViewModel
 import br.com.jarvis.R
@@ -227,6 +229,11 @@ private val OfflineRecognition?.label: Int
 
 private val VoiceFailure.label: Int
     get() = when (this) {
+        VoiceFailure.Busy -> R.string.voice_busy
+        VoiceFailure.Limited -> R.string.voice_limited
+        VoiceFailure.Client -> R.string.voice_client
+        VoiceFailure.Server -> R.string.voice_service_error
+        VoiceFailure.Uncertain -> R.string.voice_uncertain
         VoiceFailure.Permission -> R.string.voice_permission
         VoiceFailure.Unavailable -> R.string.voice_unavailable
         VoiceFailure.LocalUnavailable -> R.string.voice_local_required
@@ -253,3 +260,95 @@ internal val AgentPhase.label: Int
         AgentPhase.Analyzing -> R.string.agent_analyzing
         AgentPhase.Responding -> R.string.agent_responding
     }
+
+@Composable
+private fun VoiceToggle(label: Int, checked: Boolean, enabled: Boolean, change: (Boolean) -> Unit) {
+    val title = stringResource(label)
+    Text(title)
+    Switch(checked, change, enabled = enabled, modifier = Modifier.semantics { contentDescription = title })
+}
+
+@Composable
+internal fun VoiceOptions(model: ChatViewModel, ready: Boolean, enabled: Boolean, restore: () -> Unit, test: () -> Unit) {
+    val assistant = model.assistant
+    val store = assistant.store
+    val prefs by store.settings.collectAsStateWithLifecycle()
+    val saved by store.saved.collectAsStateWithLifecycle()
+    val error by store.error.collectAsStateWithLifecycle()
+    val loaded by store.loaded.collectAsStateWithLifecycle()
+    val stats by assistant.audio.metrics.collectAsStateWithLifecycle()
+    val wake by assistant.state.collectAsStateWithLifecycle()
+    val paused by assistant.paused.collectAsStateWithLifecycle()
+    val chat by model.state.collectAsStateWithLifecycle()
+    val editable = enabled && loaded
+    val stopped = wake == WakeState.Off || wake == WakeState.Failed
+    var persist by remember(wake) { mutableStateOf(assistant.rememberProfile) }
+    if (android.os.Build.VERSION.SDK_INT >= 31) JarvisPanel {
+        Text(stringResource(R.string.audio_background), style = MaterialTheme.typography.titleMedium)
+        VoiceToggle(R.string.audio_save, persist, editable && stopped) {
+            persist = it
+            assistant.rememberProfile = it
+        }
+        saved?.let {
+            TextButton(onClick = restore, enabled = ready && editable && stopped) {
+                Text(stringResource(R.string.audio_restore, stringResource(it.label)))
+            }
+        }
+        if (saved != null || error) {
+            TextButton(onClick = store::erase, enabled = editable && stopped) { Text(stringResource(R.string.audio_erase)) }
+        }
+        if (error) Text(stringResource(R.string.audio_storage), color = MaterialTheme.colorScheme.error)
+        VoiceToggle(R.string.audio_screen, prefs.screenOff, editable) { store.update(prefs.copy(screenOff = it)) }
+        VoiceToggle(R.string.audio_lock, prefs.locked, editable) { store.update(prefs.copy(locked = it)) }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            VoiceToggle(R.string.audio_combined, prefs.combined, editable) { store.update(prefs.copy(combined = it)) }
+        }
+        VoiceToggle(R.string.audio_calibrate, prefs.calibrate, editable) { store.update(prefs.copy(calibrate = it)) }
+        VoiceToggle(R.string.audio_noise, prefs.noise, editable) { store.update(prefs.copy(noise = it)) }
+        Text(stringResource(R.string.audio_sensitivity, prefs.sensitivity))
+        Slider(prefs.sensitivity, { store.update(prefs.copy(sensitivity = it)) }, enabled = editable,
+            valueRange = .8f..1.15f, steps = 6)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(R.string.audio_eco, R.string.audio_balanced, R.string.audio_precise).forEachIndexed { index, id ->
+                FilterChip(prefs.energy == index, { store.update(prefs.copy(energy = index)) },
+                    label = { Text(stringResource(id)) }, enabled = editable)
+            }
+        }
+        Text(stringResource(R.string.audio_samsung), color = Steel)
+    }
+    JarvisPanel {
+        Text(stringResource(R.string.audio_conversation), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.audio_window), color = Steel)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            VoicePreferences.windows.forEach { seconds ->
+                FilterChip(prefs.seconds == seconds, { store.update(prefs.copy(seconds = seconds)) },
+                    label = { Text(if (seconds == 0) stringResource(R.string.audio_off)
+                        else stringResource(R.string.audio_seconds, seconds)) }, enabled = editable)
+            }
+        }
+        VoiceToggle(R.string.audio_replies, prefs.replies, editable) { store.update(prefs.copy(replies = it)) }
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            VoiceToggle(R.string.audio_tone, prefs.tone, editable) { store.update(prefs.copy(tone = it)) }
+            VoiceToggle(R.string.audio_vibrate, prefs.vibrate, editable) { store.update(prefs.copy(vibrate = it)) }
+        }
+    }
+    JarvisPanel {
+        Text(stringResource(R.string.audio_diagnostics), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(stats.phase.label))
+        Text(stringResource(when {
+            paused -> R.string.audio_pause
+            wake == WakeState.Active -> R.string.wake_active
+            else -> R.string.audio_off
+        }))
+        Text(stringResource(if (chat.voice.route == RecognitionRoute.System) R.string.voice_route_system
+            else chat.voice.support?.offline.label))
+        Text(stringResource(R.string.audio_counts, stats.activations, stats.failures))
+        stats.code?.let { Text(stringResource(R.string.voice_android_error_code, it)) }
+        stats.latency?.let { Text(stringResource(R.string.audio_latency, it)) }
+        TextButton(onClick = test, enabled = editable) { Text(stringResource(R.string.audio_test)) }
+        if (chat.voice.phase != VoicePhase.Idle) {
+            TextButton(onClick = model::stopVoice) { Text(stringResource(R.string.speech_stop)) }
+        }
+        VoiceStatus(chat.voice, true, model::allowSystemRecognition)
+    }
+}
