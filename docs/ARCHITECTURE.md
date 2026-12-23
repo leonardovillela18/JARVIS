@@ -1,5 +1,15 @@
 # Arquitetura
 
+## Intelligence Core em revisão local
+
+Texto e voz entram por ChatViewModel.runTurn. Dialogue mantém referências temporárias e Intelligence aplica política e diagnóstico. Expansion continua responsável por organização e planos. O roteador nativo e AgentOrchestrator atendem o restante. A composição em JarvisApplication injeta as políticas no executor e nos adaptadores de inferência e consulta. O estado de Home continua voltado à apresentação. [Detalhes e limites](INTELLIGENCE_CORE.md).
+
+## Comunicação e assistente pessoal
+
+O módulo :engines:communication contém regras puras, InboxService, Agenda e o banco CommunicationDb. PersonalAssistant é composto em JarvisApplication e expõe as ferramentas privadas consultarPessoal e autorizarPessoal ao ToolExecutor. PersonalRouter é chamado pela Expansion antes do fallback de IA e também ao resolver etapas de rotinas. Conteúdo recebido não passa pelo interpretador de comandos. A interface Compose observa IntegrationModel, que usa fluxos de estado e o mesmo assistente. Gmail, mídia e geolocalização são adaptadores do app. AlertWorker reutiliza as consultas locais. Evitamos módulos vazios para cada provedor.
+
+OrganizerDatabase 3 migra a versão 2 em transação. MemoryCipher protege título, categoria, ações, gatilhos e rótulos de histórico usando AES-GCM e a chave já existente do Keystore. Datas, tipo, IDs, prioridade, estado e recorrência permanecem consultáveis. A migração preserva o caminho 1 → 2. Não há fallback destrutivo. Veja [Comunicação](COMMUNICATION.md) e [Agenda e alertas](PERSONAL_SCHEDULE.md).
+
 ## Organização e comandos compostos
 
 O ChatViewModel encaminha texto e a transcrição final a Expansion. Ela resolve cálculos e preferências, carrega rotinas por nome ou frase e cria o plano sequencial. O Planner usa o mesmo ToolExecutor e as mesmas aprovações da aplicação. O AgentOrchestrator continua atendendo o restante. As ferramentas privadas da expansão ficam fora dos catálogos de IA. O fluxo bloqueado da voz permanece isolado.

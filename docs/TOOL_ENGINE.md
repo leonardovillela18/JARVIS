@@ -1,5 +1,9 @@
 # Tool Engine
 
+## Intelligence Core em revisão local
+
+No aplicativo, pedidos reconhecidos passam antes da inferência. Funções privadas e locais ficam fora da seleção do modelo. Mais de 16 candidatas públicas ativam classificação lexical e limite de 12. O executor reaplica a política após autorização e antes da execução. O modo consultivo usa uma lista positiva. Uma autorização não vale para outra etapa. [Detalhes e limites](INTELLIGENCE_CORE.md).
+
 O Chat, por texto ou voz, tenta primeiro as [operações locais e sequências](ORGANIZATION.md). As etapas usam o mesmo registro e executor. Os demais pedidos seguem para o `AgentOrchestrator`. Ele fornece ao Llama um catálogo compacto de funções no prompt de sistema. O modelo pode responder em texto ou devolver um único objeto JSON com exatamente `name` e `parameters`. Por exemplo, para consultar a hora, a chamada esperada é `{"name":"consultarHora","parameters":{}}`. A convenção de JSON é do JARVIS sobre o template conversacional Llama 3.2 e mantém o mecanismo de funções personalizadas em prompt da Meta. [Formato de prompt Llama 3.2](https://dev.meta.ai/llama/docs/model-cards-and-prompt-formats/llama3_2#tool-calling-1b3b)
 
 ## Limites e autorização

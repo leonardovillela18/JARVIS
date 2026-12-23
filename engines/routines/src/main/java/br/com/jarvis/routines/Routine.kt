@@ -18,5 +18,7 @@ data class Routine(val name: String, val triggers: List<String>, val actions: Li
 val templates = mapOf(
     "bom dia" to "cumprimentar;hora;data;previsao do tempo;tarefas de hoje;meus lembretes;bateria",
     "boa noite" to "tarefas de amanha;ajuste o volume para 20%;ative o modo silencioso",
-    "trabalho" to "prepare o computador;aguarde o computador;abra o vs code no computador;tarefas pendentes",
+    "trabalho" to "prepare o computador;aguarde o computador;abra o vs code no computador;abra meu projeto unico no vs code;abra o site do projeto unico;tenho alteracoes pendentes;tarefas de hoje",
+    "gamer" to "prepare o computador;aguarde o computador;desempenho do pc;abra o discord no pc;abra o steam no pc;volume gamer 40;vamos jogar valorant",
+    "encerrar expediente" to "tenho alteracoes pendentes;quais aplicativos estao abertos;feche o vs code;desligue o computador",
 )

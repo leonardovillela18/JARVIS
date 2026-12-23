@@ -1,5 +1,13 @@
 # JARVIS para Android
 
+- A área Inteligência reúne modos de processamento, autonomia, memória, privacidade, catálogo e diagnóstico. O assistente entende novas formas de pedir aplicativos e consultas do PC e pode esclarecer o destino antes de agir.
+- Novas consultas locais de perfil, tecnologias de projetos e memórias relacionadas. Planos de manhã e de preparação de projeto, com resultados por etapa. A observação de pares de aplicativos e as sugestões começam desligadas. Revisão debug local, sem publicação.
+
+- Nova área Integrações com seleção de aplicativos, histórico opcional de prévias, revisão de mensagens, Agenda, mídia, navegação, modo dirigir e resumo diário. Gmail depende de configuração OAuth externa.
+- Organização ganhou recorrências e proteção dos campos de texto pelo Android Keystore. Alertas locais opcionais usam agendamento aproximado. Versão de teste, ainda sem validação em aparelho.
+
+- Em Mais → Computadores, o Desktop Control reúne desempenho, aplicativos, arquivos, transferências, áudio, captura, energia e projetos. Requer o painel Windows 1.3.0 aberto e permissões por celular. Novos modelos editáveis de trabalho, jogos e encerramento em Organização.
+
 - Em Mais, use Organização para editar perfil, personalidade, notas, compras, tarefas e rotinas. O Chat e a voz aceitam cálculos locais e sequências com confirmação. A Visão lê códigos e permite salvar uma página em PDF, copiar, ouvir, compartilhar e somar valores do texto reconhecido.
 
 - Voz com alternativas em português, diagnóstico sem executar comandos, conversa contínua opcional e perfil acústico salvo mediante autorização. No Android 12+, use a notificação para pausar e retomar. Tela apagada e comandos simples bloqueados exigem ativação explícita. Frase e comando juntos são experimentais no Android 13+.

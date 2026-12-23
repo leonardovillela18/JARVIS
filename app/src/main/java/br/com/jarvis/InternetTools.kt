@@ -20,7 +20,7 @@ import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-class InternetSession {
+class InternetSession(private val allowed: () -> Boolean = { true }) {
     private val lock = Any()
     private var engine: InternetEngine? = null
     private val activeCalls = mutableSetOf<Job>()
@@ -49,6 +49,7 @@ class InternetSession {
     }
 
     internal suspend fun run(call: suspend InternetEngine.() -> InternetResult): ToolResult = supervisorScope {
+        if (!allowed()) return@supervisorScope ToolResult(ToolStatus.PermissionDenied,"Consulta bloqueada pelo modo local.")
         val request = synchronized(lock) {
             val active = engine ?: return@supervisorScope ToolResult(
                 ToolStatus.Unavailable, "Autorize fontes em Configurações → Internet.",
@@ -70,6 +71,16 @@ class InternetSession {
             synchronized(lock) { activeCalls.remove(request) }
         }
     }
+}
+
+internal fun ToolResult.forecastFor(day: String, today: java.time.LocalDate = java.time.LocalDate.now()): String {
+    if (status!=ToolStatus.Success || day.isBlank()) return message
+    val date=br.com.jarvis.communication.relative(day,today).toString()
+    val days=externalData["dias"] as? List<*>
+    val row=days?.filterIsInstance<Map<*,*>>()?.singleOrNull { it["data_local"]==date }
+        ?: return "A previsão disponível não cobre $date."
+    return "Previsão Open-Meteo para ${externalData["local"]} em $date. " +
+        "${row["minima_C"]} a ${row["maxima_C"]} °C, chance de chuva de ${row["chuva_pct"]}%."
 }
 
 internal class InternetTools(private val session: InternetSession) {

@@ -455,6 +455,7 @@
         <item>Personalidade</item>
         <item>Humor</item>
         <item>Saudação</item>
+        <item>Tamanho das respostas (curtas, equilibradas ou detalhadas)</item>
     </string-array>
     <string name="org_pc_confirm">Consultar o PC pareado e, se ele não responder, verificar a tomada do computador configurada em Dispositivos e ligá-la se estiver desligada?</string>
     <string name="org_alias">Nome curto para novo site, destino ou aplicativo</string>
@@ -472,4 +473,63 @@
         <item>Destino</item>
         <item>Apelido de aplicativo</item>
     </string-array>
+    <string name="assist_recur">Outra recorrência sem dia mensal (diária, semanal, anual, úteis, 1,3,5 ou intervalo 2)</string>
+    <string name="intel_title">Inteligência</string>
+    <string name="intel_route">Quer consultar uma rota antes de sair?</string>
+    <string name="intel_due">Quer reorganizar as tarefas em Organização?</string>
+    <string name="intel_provider">Provedor configurado · %1$s\nModelos locais instalados · %2$d\nArquivos internos do app · %3$s MiB</string>
+    <string name="intel_process">Modo de processamento</string>
+    <string-array name="intel_modes"><item>Automático</item><item>Exclusivamente local</item><item>Priorizar local</item><item>Priorizar nuvem</item><item>Econômico</item><item>Maior qualidade</item></string-array>
+    <string name="intel_scope">A nuvem exige um provedor configurado. O modo local bloqueia IA remota e pesquisas externas do assistente. Integrações e dispositivos têm autorizações próprias.</string>
+    <string name="intel_level">Autonomia do assistente</string>
+    <string-array name="intel_levels"><item>1 · Consultivo, somente consultas permitidas</item><item>2 · Assistido, confirme as rotinas</item><item>3 · Personalizado, siga as rotinas autorizadas</item></string-array>
+    <string name="intel_learn">Observar pares de apps do PC nesta sessão</string>
+    <string name="intel_suggest">Sugerir rotinas e próximos passos nos alertas</string>
+    <string name="intel_context">As referências expiram após dois minutos. Limpar também descarta o rascunho pessoal e os padrões temporários. Gerencie o histórico em Memórias.</string>
+    <string name="intel_clear">Limpar contexto atual</string>
+    <string-array name="intel_links"><item>Provedor, privacidade e nuvem</item><item>Conversa e modelos locais</item><item>Personalidade, perfil e rotinas</item><item>Consultar, editar ou excluir memórias</item><item>Proatividade e notificações</item></string-array>
+    <string name="intel_trace">%1$s\nIntenção · %2$s\nFerramenta · %3$s\nEstado · %4$s\nMemórias · %5$d\nInterpretação · %6$d µs\nFerramentas com espera · %7$d ms\nResposta · %8$d ms\nFalhas recentes · %9$s</string>
+    <string name="intel_tools">Ferramentas cadastradas · %1$d</string>
+    <string name="intel_filter">Filtrar por nome ou descrição</string>
+    <string name="intel_description">Parâmetros · %1$s\nPermissões · %2$s\n%3$s</string>
+    <string name="intel_confirm">Pode exigir confirmação</string>
+    <string name="intel_check">Disponibilidade verificada ao usar</string>
+    <string name="lab_title">Diagnóstico de voz</string>
+    <string name="lab_search">Pesquisar configurações e recursos</string>
+    <string-array name="lab_keywords"><item>microfone fala testes ativação</item><item>autonomia diagnóstico privacidade sugestões</item><item>gmail agenda whatsapp spotify notificações contatos mapas waze</item><item>tarefas lembretes perfil personalidade rotinas</item><item>desktop windows transferência pareamento</item><item>home assistant tomada automação</item><item>histórico conversa</item><item>voz ativação internet modelo gemini llama atualização</item><item>saúde estado pendências conexão</item></string-array>
+    <string name="lab_about">Escolha o tamanho da série e toque para falar. A sessão pausa a ativação normal e não executa comandos. O reconhecimento segue a permissão de voz do sistema. Sem áudio salvo. Métricas de intenção e parâmetros consideram só os casos interpretáveis.</string>
+    <string name="lab_detail">Original · %1$s\nAlternativas · %2$s\nInterpretação · %3$s\nIntenção · %4$s\nReconhecimento · %5$d ms\nInterpretação · %6$d µs\nProvedor · %7$s\nTranscrição · %8$s</string>
+    <string name="lab_progress">%1$d de %2$d tentativas</string>
+    <string name="lab_command">Testar microfone e comando</string>
+    <string name="lab_wake">Testar ativação por 10 segundos</string>
+    <string name="lab_phrase">Ativação · %1$s</string>
+    <string name="lab_train">Treine ou restaure o perfil de ativação em Configurações.</string>
+    <string name="lab_manual">Registrar perda fora do teste</string>
+    <string name="lab_retry">Microfone permitido. Toque para iniciar.</string>
+    <string name="lab_denied">Autorize o microfone nas permissões do aplicativo.</string>
+    <string name="lab_wait">Aguardando reconhecimento…</string>
+    <string name="lab_rms">Nível informado · %1$d dB</string>
+    <string name="lab_hit">Correto</string><string name="lab_diff">Diferente</string>
+    <string name="lab_miss">Ativação não detectada</string>
+    <string name="lab_reset">Reiniciar sessão</string>
+    <string name="lab_saved">Relatório salvo</string>
+    <string name="lab_export">Exportar relatório anônimo</string>
+    <string name="lab_error">Falha na operação</string>
+    <string name="health_title">Estado do JARVIS</string>
+    <string name="health_note">As verificações gerais são locais. OK indica somente a leitura ou operação descrita. A validação de áudio, rede e dispositivos exige teste separado.</string>
+    <string name="health_run">Executar diagnóstico geral</string>
+    <string-array name="health_names"><item>Reconhecimento de voz</item><item>Vozes locais</item><item>Ativação</item><item>Llama</item><item>Gemini</item><item>Internet</item><item>Memória · leitura</item><item>Banco de tarefas · leitura</item><item>Notificações · permissão do app</item><item>Câmera</item><item>Desktop</item><item>Home Assistant</item><item>Agenda</item><item>Gmail</item><item>Spotify</item><item>WhatsApp</item><item>YouTube</item><item>Waze</item><item>Maps</item><item>Rotinas · leitura</item><item>Inteligência · interpretação local</item></string-array>
+    <string-array name="health_states"><item>OK</item><item>Desativado · reveja Configurações</item><item>Permissão necessária · consulte o Android</item><item>Configuração necessária · consulte a lista abaixo</item><item>Indisponível · confira instalação e idioma</item><item>Sem conexão · teste a rede privada</item><item>Falha · repita a verificação</item><item>Validação pendente · teste no dispositivo</item><item>Sem suporte neste aparelho</item></string-array>
+    <string name="health_external">Configurações externas pendentes</string>
+    <string name="health_setup">Em Configurações, selecione a voz pt-BR, treine a ativação e autorize fontes de internet. Para IA, importe a Llama no chat ou configure chave e cota da nuvem. Gmail exige OAuth do projeto e conta Google. Agenda usa os calendários locais autorizados. Instale os apps de mídia e rotas. A reprodução depende da conta e do plano do serviço. Em Dispositivos, vincule o Home Assistant à instalação física. Em Computadores, pareie o serviço via Tailscale.</string>
+    <string name="health_pc">Os testes abaixo consultam o serviço dos PCs pareados pela rede privada. A disponibilidade e as permissões de cada recurso são verificadas a cada pedido.</string>
+    <string name="health_connect">Testar conexão com PCs pareados</string>
+    <string name="health_empty">Sem PCs disponíveis. Verifique o pareamento.</string>
+    <string name="health_machine">%1$s · %2$s\nDesktop %3$s · Control %4$d\nÚltima resposta · %5$s\nLatência · %6$s ms</string>
+    <string name="health_version">Protocolo não confirmado. Verifique a conexão e a versão do Desktop.</string>
+    <string-array name="health_tests"><item>Consultar estado</item><item>CPU e RAM</item><item>Armazenamento</item><item>Aplicativos autorizados</item><item>Transferir 256 bytes de teste e conferir integridade</item></string-array>
+    <string name="health_match">Arquivo temporário verificado</string>
+    <string name="health_corrupt">Integridade não confirmada</string>
+    <string name="lab_interrupt">Ouvir “Jarvis, pare” no início das respostas por voz (experimental, microfone local por até 8 s, use fones)</string>
+    <string name="lab_listening_stop">Microfone local ativo para “Jarvis, pare”</string>
 </resources>

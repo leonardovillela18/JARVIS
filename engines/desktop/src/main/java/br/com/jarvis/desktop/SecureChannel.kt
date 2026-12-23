@@ -76,7 +76,7 @@ internal object SecureChannel {
             val ssl = context.socketFactory.createSocket(raw, pc.address, 48321, true) as SSLSocket
             ssl.use {
                 ssl.enabledProtocols = ssl.supportedProtocols.filter { it == "TLSv1.2" || it == "TLSv1.3" }.toTypedArray()
-                ssl.soTimeout = 6000
+                ssl.soTimeout = if (code.contains('|')) 35000 else 6000
                 ssl.startHandshake()
                 val verified = checkNotNull(trust.fullPin)
                 val input = DataInputStream(ssl.inputStream)
@@ -97,7 +97,7 @@ internal object SecureChannel {
                     flush()
                 }
                 val size = input.readInt()
-                require(size in 1..16384)
+                require(size in 1..524288)
                 val response = JSONObject(ByteArray(size).also(input::readFully).toString(Charsets.UTF_8))
                 if (!response.getBoolean("Ok")) throw SecurityException()
                 return verified to response

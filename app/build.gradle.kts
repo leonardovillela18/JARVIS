@@ -34,8 +34,12 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":engines:intelligence"))
     implementation(project(":engines:utility"))
     implementation(project(":engines:tasks"))
+    implementation(project(":engines:communication"))
+    implementation(libs.play.auth)
+    implementation(libs.work.runtime)
     implementation(project(":engines:planner"))
     implementation(project(":engines:routines"))
     implementation(project(":engines:vision"))

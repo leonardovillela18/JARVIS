@@ -24,7 +24,9 @@ public record Device(string Key, string Address, DateTimeOffset Expires, string?
     public string Id => Convert.ToHexString(SHA256.HashData(Convert.FromBase64String(Key)))[..16];
 }
 public record MobileRequest(string Operation, string Key, string Code, string Signature);
-public record MobileResponse(bool Ok, string? Computer = null, Device[]? Devices = null, long Uptime = 0, string? Result = null, bool Done = false, RemoteReport? Remote = null, int ControlVersion = 1);
+public record MobileResponse(bool Ok, string? Computer = null, Device[]? Devices = null, long Uptime = 0, string? Result = null, bool Done = false, RemoteReport? Remote = null, int ControlVersion = 1) {
+    public string DesktopVersion => typeof(MobileResponse).Assembly.GetName().Version!.ToString(3);
+}
 
 public sealed class Challenge
 {
@@ -89,6 +91,18 @@ public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimePr
         Volatile.Write(ref devices,next);
     }
 
+    public bool Revoke(string id,string ownerName)
+    {
+        lock(sync){
+            var active=List();
+            var match=active.SingleOrDefault(d=>d.Id==id&&d.Owner==ownerName);
+            if(match==null)return false;
+            Commit(active.Where(d=>d!=match).ToArray());
+            audit?.Invoke($"Acesso revogado pelo proprietário para {id}.");
+            return true;
+        }
+    }
+
     public void RevokeAll()
     {
         lock(sync)
@@ -123,11 +137,12 @@ public sealed class RemoteAccess(Device[] initial, Action<Device[]> save, TimePr
                 {
                     if (dispatch == null || !DesktopCommand.Valid(request.Code)) return new(false);
                     var action = request.Code.Split(':')[1].Split('|')[0];
-                    audit?.Invoke($"{existing.Id} solicitou {action}.");
+                    var log=action is not ("chunk" or "frame");
+                    if(log)audit?.Invoke($"{existing.Id} solicitou {action}.");
                     try
                     {
                         var result = dispatch(existing,request.Code);
-                        audit?.Invoke($"{existing.Id} {action}: {(result.Done ? "aceito" : "não confirmado")}.");
+                        if(log)audit?.Invoke($"{existing.Id} {action}: {(result.Done ? "aceito" : "não confirmado")}.");
                         return result;
                     }
                     catch (Exception e)

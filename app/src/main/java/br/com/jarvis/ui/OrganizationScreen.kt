@@ -199,6 +199,9 @@ private fun Editor(initial: Entry, busy: Boolean, save: (Entry) -> Unit, close: 
                 Field(R.string.org_repeat, draft.monthly.takeIf { it != 0 }?.toString().orEmpty()) {
                     if (it.isEmpty() || it.toIntOrNull() in 1..31) draft = draft.copy(monthly = it.toIntOrNull() ?: 0)
                 }
+                Field(R.string.assist_recur, draft.repeatRule) {
+                    draft = draft.copy(repeatRule = normalize(it))
+                }
                 Toggle(R.string.org_reminder, draft.remind) { draft = draft.copy(remind = it) }
             }
         }

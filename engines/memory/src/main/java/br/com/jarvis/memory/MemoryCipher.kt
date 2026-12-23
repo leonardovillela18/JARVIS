@@ -8,7 +8,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal class MemoryCipher(private val key: (Boolean) -> SecretKey = MemoryKeys::key) {
+class MemoryCipher(private val key: (Boolean) -> SecretKey = MemoryKeys::key) {
     fun encrypt(aad: String, input: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key(true))

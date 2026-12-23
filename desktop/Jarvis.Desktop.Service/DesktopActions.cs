@@ -101,7 +101,7 @@ sealed partial class PrivateNetwork
         // Persist before delivery. Never retry an uncertain effect.
         var control=Control.Parse(action);
         string effect = device.Id+":"+(control?.Verb??action);
-        if(control!=null && lastRequest.TryGetValue(effect,out var previous) && Environment.TickCount64-previous<50)
+        if(control!=null && control.Verb is not ("chunk" or "frame") && lastRequest.TryGetValue(effect,out var previous) && Environment.TickCount64-previous<50)
             return Fail("Aguarde antes de repetir a ação.");
         if (action != "apps" && control==null && lastRequest.TryGetValue(effect,out long last) && Environment.TickCount64-last < 10000)
             return Fail("Ação repetida em menos de dez segundos.");
@@ -111,7 +111,7 @@ sealed partial class PrivateNetwork
         policy.SetValue(key,recent.TakeLast(127).Append(parts[0]).ToArray());
         policy.Flush();
         lastRequest[effect] = Environment.TickCount64;
-        var job = new Pending(device.Owner,control==null?action:"!"+device.Id+":"+action,Environment.TickCount64+2400,new(),new());
+        var job = new Pending(device.Owner,control==null?"@"+device.Id+":"+action:"!"+device.Id+":"+action,Environment.TickCount64+2400,new(),new());
         Volatile.Write(ref pending,job);
         try
         {

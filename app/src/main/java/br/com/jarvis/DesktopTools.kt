@@ -32,7 +32,7 @@ internal class DesktopTools(
         tool("reiniciarComputador", "Reiniciar o Windows", "restart", true),
         tool("desligarComputador", "Desligar pelo Windows sem cortar energia", "shutdown", true),
         tool("abrirAcessoRemoto", "Abrir a tela de acesso remoto ao PC para escolher RustDesk ou RDP, sem autenticar", "remote", true),
-    )
+    ) + desktopControlTools(gateway)
 
     private suspend fun resolve(call: ToolCall): DesktopTarget? {
         val id = call.text("computador")

@@ -69,10 +69,14 @@ static class RemoteTests
         var code = access.Invite(true);
         check(!Send("pair","invalido"),"Código inválido");
         check(Send("pair",code) && !Send("pair",code),"Uso único");
+        var ownerAccess=new RemoteAccess([saved[0] with{Owner="local"}],_=>{},clock);
+        check(!ownerAccess.Revoke(saved[0].Id,"outro")&&ownerAccess.Revoke(saved[0].Id,"local")&&!ownerAccess.Enabled,
+            "Revogação individual restrita ao proprietário");
         var id = Guid.NewGuid().ToString("N")+":";
         check(!Send("tool",id+"cmd") && !Send("tool",id+"open-vscode:--args") &&
             !Send("tool",id+"shutdown","100.72.1.9") && calls == 0,"Comandos, argumentos e dispositivo indevido recusados");
         check(Send("tool",id+"ram") && calls == 1,"Despacho assinado de RAM");
+        check(Send("tool",id+"overview|") && !Send("tool",id+"overview|", "100.72.1.9"),"Desktop Control vinculado ao celular autenticado");
         var challenge = new Challenge();
         var signed = Sign(challenge.Value,"status");
         check(access.Handle(challenge,signed,phone).Ok && !access.Handle(challenge,signed,phone).Ok &&

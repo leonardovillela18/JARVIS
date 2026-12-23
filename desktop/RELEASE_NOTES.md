@@ -1,3 +1,16 @@
+# JARVIS Desktop 1.3.1
+
+Revisão privada 05.5. Proteção adicional dos caminhos de documentos durante cópia, movimentação e transferência. Diagnóstico de versão no canal pareado.
+
+## 1.3.0
+
+Revisão local do Desktop Control. O novo painel permite autorizar recursos por celular, cadastrar programas, jogos, pastas e projetos e limitar transferências.
+
+- Consultas de desempenho, janelas, áudio e ações de sessão.
+- Transferências em blocos e captura pontual com aprovação local.
+- Comandos antigos mantidos. Para as novas ações, atualize também o Android e mantenha o painel aberto com a sessão desbloqueada.
+- Confira os limites de segurança em docs/DESKTOP_CONTROL.md antes de ativar em equipamento de uso diário.
+
 # JARVIS Desktop 1.2.1
 
 - Corrige gravação do bloqueio IPv6 no firewall e verifica o escopo das regras antes de remover a barreira temporária.

@@ -147,6 +147,14 @@ class RoomMemoryRepository(context: Context) : MemoryRepository, AssistantMemory
                 if (kind == MemoryKind.Authorized && findAuthorized(name)?.id?.let { it != id } == true) {
                     throw MemoryException(MemoryFailure.Duplicate)
                 }
+                if (kind == MemoryKind.Preference || kind == MemoryKind.LongTerm) {
+                    val recent = records.page(kind.name, 256, 0)
+                    if (recent.any { row ->
+                        row.id != id && decode(row).let { saved ->
+                            saved.title.equals(name, true) && (kind==MemoryKind.Preference || saved.text==text.trim())
+                        }
+                    }) throw MemoryException(MemoryFailure.Duplicate)
+                }
                 val record = encode(kind, name, text.trim(), now, recall && MemoryPolicy.eligible(kind),
                     id = prior?.id ?: UUID.randomUUID().toString(),
                     expires = if (kind == MemoryKind.ShortTerm) now + SHORT_LIFETIME else null)

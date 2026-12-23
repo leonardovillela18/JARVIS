@@ -1,5 +1,7 @@
 # Instalar e testar o JARVIS Desktop
 
+Depois do pareamento, abra **Desktop Control** na conta que gerou o convite. Veja [permissões, cadastro e limites](DESKTOP_CONTROL.md).
+
 Para conectar o Galaxy, siga o [guia de Tailscale e pareamento](TAILSCALE.md) após instalar o Desktop. Antes de remover o Desktop, revogue os vínculos e execute `desktop\Configure-PrivateNetwork.ps1 -Disable` como administrador para remover a regra do firewall.
 
 Pacote autônomo x64 para Windows 10 e 11. A [matriz da Microsoft](https://learn.microsoft.com/dotnet/core/install/windows) limita o suporte oficial no Windows 10 às edições LTSC e Enterprise indicadas. Outras edições não foram homologadas. O instalador ainda não tem assinatura Authenticode. A assinatura do Android é separada.

@@ -1,5 +1,9 @@
 # IA híbrida do JARVIS
 
+## Intelligence Core em revisão local
+
+O processamento automático considera modelo instalado, complexidade aproximada, pressão de memória e economia de energia. A configuração da nuvem continua explícita. Exclusivamente local impede a geração externa e a análise remota de imagens no HybridAIEngine, inclusive no diagnóstico. Não habilita modelos ausentes. A política é verificada antes de iniciar a chamada. Alterar o modo não desfaz transmissões anteriores. [Detalhes e limites](INTELLIGENCE_CORE.md).
+
 ## Configurar no Android
 
 1. Em **Configurações → Inteligência artificial**, selecione **Gemini principal**. Crie uma chave no Google AI Studio em um projeto que permaneça na franquia gratuita e cole a chave no campo do app. Toque em **Aplicar provedor**. O modelo usado é `gemini-3.5-flash-lite`, via REST `generateContent`. A disponibilidade da franquia e seus limites dependem do projeto e da região. O JARVIS não altera o faturamento nem ativa busca paga do Google. [Chaves Gemini](https://ai.google.dev/gemini-api/docs/api-key) · [Preços e franquias](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite)

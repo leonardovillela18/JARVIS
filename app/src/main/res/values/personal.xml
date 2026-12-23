@@ -1,0 +1,124 @@
+<resources>
+    <string-array name="pa_sections">
+        <item>Comunicação</item>
+        <item>Notificações</item>
+        <item>Contatos</item>
+        <item>E-mail</item>
+        <item>Agenda</item>
+        <item>Música e mídia</item>
+        <item>Navegação</item>
+        <item>Modo dirigir</item>
+        <item>Resumo diário</item>
+        <item>Alertas inteligentes</item>
+        <item>Privacidade</item>
+    </string-array>
+    <string-array name="pa_categories">
+        <item>Pessoal</item>
+        <item>Trabalho</item>
+        <item>Faculdade</item>
+        <item>Entregas</item>
+        <item>Compromissos</item>
+        <item>Redes sociais</item>
+        <item>Entretenimento</item>
+        <item>Sistema</item>
+        <item>Outros</item>
+    </string-array>
+    <string name="pa_title">Integrações</string>
+    <string name="pa_alerts">Alertas inteligentes</string>
+    <string name="pa_next">Compromisso nos próximos 30 minutos.</string>
+    <string name="pa_priority_notice">Existem %1$d prévias prioritárias.</string>
+    <string name="pa_low">Bateria baixa.</string>
+    <string name="pa_lunch">Horário do almoço.</string>
+    <string name="pa_late">Há %1$d tarefas atrasadas.</string>
+    <string name="pa_permission">Permissão necessária</string>
+    <string name="pa_grant">Solicitar permissão</string>
+    <string name="pa_available">Disponível</string>
+    <string name="pa_missing">Indisponível</string>
+    <string name="pa_disconnected">Desconectado</string>
+    <string name="pa_connected">Sessão autorizada</string>
+    <string name="pa_setup">Configuração necessária</string>
+    <string name="pa_error">Não foi possível confirmar a ação. Verifique permissões, conexão e configuração.</string>
+    <string name="pa_saved">Dados salvos localmente.</string>
+    <string name="pa_save">Salvar</string>
+    <string name="pa_cancel">Cancelar</string>
+    <string name="pa_confirm">Confirmar</string>
+    <string name="pa_clear">Apagar dados das integrações e encerrar a sessão local</string>
+    <string name="pa_clear_hint">Apagar preferências e histórico desta seção? A revogação da conta Google e do acesso às notificações é separada. Tarefas, notas e perfil serão mantidos.</string>
+    <string name="pa_privacy">O acesso a notificações é amplo no Android. O JARVIS filtra os aplicativos escolhidos e usa prévias parciais. Não inclua bancos, senhas ou autenticadores. Desative o acesso no Android para revogar. O histórico é opcional e criptografado.</string>
+    <string name="pa_apps">Aplicativos autorizados</string>
+    <string name="pa_other">Outro aplicativo (nome do pacote)</string>
+    <string name="pa_category">Categoria por aplicativo</string>
+    <string name="pa_history">Histórico em horas, 0 a 168. Zero desativa</string>
+    <string name="pa_reset">Alterar aplicativos ou retenção apaga o histórico anterior. Confirma?</string>
+    <string name="pa_priority">Prioritários por nome exibido, separados por vírgulas</string>
+    <string name="pa_names">Contato ou apelido</string>
+    <string name="pa_number">Usar como número preferencial</string>
+    <string name="pa_favorite">Favoritos por nome, separados por vírgulas</string>
+    <string name="pa_relationship">Categoria ou relacionamento</string>
+    <string name="pa_msg">Texto da mensagem</string>
+    <string name="pa_prepare">Revisar no Chat</string>
+    <string name="pa_share">Escolher arquivo para compartilhar</string>
+    <string name="pa_shareconfirm">Abrir compartilhamento deste arquivo? Escolha o aplicativo e o destinatário no Android.</string>
+    <string name="pa_status">Notificações disponíveis</string>
+    <string name="pa_when">Data e hora (AAAA-MM-DD HH:mm)</string>
+    <string name="pa_duration">Duração em minutos</string>
+    <string name="pa_place">Local</string>
+    <string name="pa_subject">Assunto ou título</string>
+    <string name="pa_event">Revisar evento</string>
+    <string name="pa_calendar">Abrir para revisar, configurar lembretes e salvar no calendário?</string>
+    <string name="pa_gmail">A conta exige Google Play Services, Gmail API e configuração OAuth. A sessão é temporária. Autorize somente o acesso desejado.</string>
+    <string name="pa_read">Conectar para leitura</string>
+    <string name="pa_draft">Autorizar rascunhos</string>
+    <string name="pa_send">Autorizar envio</string>
+    <string name="pa_disconnect">Desconectar e solicitar revogação</string>
+    <string name="pa_revoked">Revogação confirmada pelo Google.</string>
+    <string name="pa_localout">Sessão local encerrada. Revise a autorização na Conta Google.</string>
+    <string name="pa_query">Pesquisa Gmail (ex. is:unread ou has:attachment)</string>
+    <string name="pa_search">Buscar</string>
+    <string name="pa_to">E-mail do destinatário</string>
+    <string name="pa_body">Corpo do e-mail</string>
+    <string name="pa_create">Salvar rascunho no Gmail</string>
+    <string name="pa_submit">Enviar pelo Gmail</string>
+    <string name="pa_accepted">Pedido aceito pela API do Gmail.</string>
+    <string name="pa_task">Criar tarefa com o título informado</string>
+    <string name="pa_confirmtask">Salvar este título em Tarefas?</string>
+    <string name="pa_media">Nome do favorito</string>
+    <string name="pa_playlist">ID da playlist Spotify</string>
+    <string name="pa_video">Link do vídeo ou canal do YouTube</string>
+    <string name="pa_route">Destino salvo no perfil</string>
+    <string name="pa_maps">Abrir rota no Maps</string>
+    <string name="pa_waze">Abrir rota no Waze</string>
+    <string name="pa_driving">Ativar modo dirigir</string>
+    <string name="pa_stop">Encerrar modo dirigir</string>
+    <string name="pa_safety">Configure antes de sair. Use comandos de voz e estacione em segurança para revisar mensagens ou tocar no aparelho.</string>
+    <string name="pa_brief">Fontes separadas por vírgula (agenda, tarefas, lembretes, prioridade, bateria, pc, clima, email, aniversarios)</string>
+    <string name="pa_length">Limite de fontes de 1 a 9</string>
+    <string name="pa_briefhelp">Clima usa a cidade do perfil e requer Internet autorizada. PC e e-mail são opcionais. O resumo automático usa apenas fontes locais.</string>
+    <string name="pa_enable">Ativar alertas periódicos</string>
+    <string name="pa_sound">Canal com som e vibração</string>
+    <string name="pa_start">Hora inicial</string>
+    <string name="pa_end">Hora final</string>
+    <string name="pa_days">Dias da semana (1 segunda até 7 domingo)</string>
+    <string name="pa_frequency">Intervalo mínimo em minutos (30 a 1440)</string>
+    <string name="pa_battery">Limite de bateria de 0 a 100</string>
+    <string name="pa_daily">Hora do resumo diário</string>
+    <string name="pa_lunchtime">Hora de almoço</string>
+    <string name="pa_rules">Verificação local aproximada a cada 30 minutos. Respeita bloqueio, modo dirigir, Não perturbe e compromissos visíveis. O sistema pode atrasar alertas.</string>
+    <string name="pa_access">Configurar acesso a notificações</string>
+    <string name="pa_summary">Resumo do dia</string>
+    <string name="pa_today">Quais compromissos tenho hoje?</string>
+    <string name="pa_current">Onde estou?</string>
+    <string name="pa_song">Qual música está tocando no celular?</string>
+    <string name="pa_inbox">Quem me mandou mensagem?</string>
+    <string name="pa_profile">Limpar dados de Integrações não apaga o perfil pessoal nem revoga permissões Android.</string>
+    <string name="pa_phone">Final %1$s</string>
+    <string name="pa_savedtask">Tarefa salva.</string>
+    <string name="pa_preview">Abrir WhatsApp para revisão</string>
+    <string name="pa_email_hint">Sem reenvio automático. Em caso de falha confira a pasta de enviados antes de repetir.</string>
+    <string name="pa_reply">Preparar resposta ao remetente</string>
+    <string name="pa_import">Usar assunto em tarefa ou evento</string>
+    <string name="pa_possible">Data possível no trecho, confira antes de usar • %1$s</string>
+    <string name="pa_desktop_alerts">Avisar ao reconectar o PC ou concluir transferência</string>
+    <string name="pa_pc_online">Computador novamente disponível.</string>
+    <string name="pa_transfer">Transferência verificada.</string>
+</resources>

@@ -1,5 +1,21 @@
 # Comandos locais no Android
 
+## Intelligence Core em revisão local
+
+O diálogo resolve aliases, negação, perguntas de orientação e correções antes dos interpretadores anteriores. Exemplo de continuação após sucesso no PC — “Abra o Discord no computador”, “Agora minimize ele”, “Pode fechar também”. Uma referência sem antecedente válido pede esclarecimento. O contexto estruturado expira em dois minutos. [Detalhes e limites](INTELLIGENCE_CORE.md).
+
+## Comunicação e assistência pessoal
+
+- “Quem me mandou mensagem?”, “Tenho alguma notificação importante?”, “Resuma minhas notificações das últimas duas horas” e “Leia minhas mensagens prioritárias”.
+- “Prepare uma mensagem para a Vitória dizendo que estou chegando”, “Corrija a mensagem para estou saindo”, “Confirme a mensagem” e “Cancele a mensagem”. Para ação de notificação, “Responda que já estou indo”.
+- “Quais compromissos tenho hoje?”, “Agenda entre 10/01/2027 e 15/01/2027”, “Marque uma reunião amanhã às 14h por 30 minutos local escritório” e “Todo sábado me lembre de lavar o carro às 9h”.
+- “Tenho algum e-mail novo?”, “Liste e-mails com anexos”, “Pesquise vídeos sobre Python no YouTube”, “Pause o Spotify” e “Qual música está tocando no celular?”.
+- “Onde estou?”, “Distância entre Curitiba e Florianópolis”, “Me leve para casa no Waze”, “Vou dirigir”, “Encerre o modo dirigir”, “Resumo rápido” e “Resumo completo”.
+
+Veja [pré-requisitos e limites](COMMUNICATION.md). Para ações pendentes de confirmação no outro aplicativo, confira a conclusão lá.
+
+Para comandos no Windows, veja [Desktop Control](DESKTOP_CONTROL.md). Exemplos locais incluem “Minimize o Chrome”, “Quais aplicativos estão abertos?”, “Qual música está tocando?” e “Vamos jogar Valorant”. Pedidos de arquivo e captura podem abrir uma etapa visual de seleção ou confirmação.
+
 Antes da interpretação nativa, o Chat e a voz reconhecem as operações de organização, perfil, contas, celular e sequências. Ações disponíveis em uma sequência passam pelo executor de ferramentas. [Comandos e validação](ORGANIZATION.md)
 
 O microfone e o envio de texto funcionam sem importar a Llama. O `LocalCommandEngine` interpreta frases explícitas em pt-BR, normaliza acentos e encaminha chamadas tipadas ao orquestrador. O mesmo executor aplica esquema, confirmação, permissões e presença em primeiro plano. Uma frase desconhecida só chega ao modelo quando a variante selecionada está instalada. A escuta por voz ainda depende do reconhecedor do aparelho e a resposta falada da voz disponível em TextToSpeech. A rota de reconhecimento do sistema, quando habilitada pelo usuário, pode enviar áudio ao provedor.

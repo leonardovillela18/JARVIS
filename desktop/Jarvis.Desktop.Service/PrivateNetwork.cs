@@ -29,6 +29,9 @@ sealed partial class PrivateNetwork(RegistryKey policy, Action<string> audit,Con
     volatile string? local;
     public volatile string State = "Verificando Tailscale…";
     public string[] Devices => access.List().Select(d => $"{d.Address} • {d.Id} • até {d.Expires.LocalDateTime:d}").ToArray();
+    public bool Revoke(NamedPipeServerStream pipe,string id) =>
+        AtConsole(pipe)&&access.Revoke(id,pipe.GetImpersonationUserName());
+
     public void Revoke() => access.RevokeAll();
 
     [DllImport("kernel32")] static extern uint WTSGetActiveConsoleSessionId();

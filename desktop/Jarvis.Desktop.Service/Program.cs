@@ -82,6 +82,14 @@ sealed class MonitorService : ServiceBase
                     byte[] request = new byte[1];
                     await pipe.ReadExactlyAsync(request,timeout.Token);
                     if (!Status.Valid(request[0])) { Audit("Solicitação inválida recusada."); continue; }
+                    if(request[0]==5){
+                        var id=new byte[16];
+                        await pipe.ReadExactlyAsync(id,timeout.Token);
+                        bool removed=network.Revoke(pipe,System.Text.Encoding.ASCII.GetString(id));
+                        await pipe.WriteAsync(System.Text.Encoding.ASCII.GetBytes(removed?"OK\n":"NO\n"),timeout.Token);
+                        _=await pipe.ReadAsync(request,timeout.Token);
+                        continue;
+                    }
                     if (request[0] == 4)
                     {
                         timeout.CancelAfter(27000);

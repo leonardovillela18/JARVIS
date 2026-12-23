@@ -38,5 +38,17 @@ with tempfile.TemporaryDirectory() as folder:
     assert db.execute("SELECT * FROM Entry").fetchone() == row
     assert db.execute("SELECT number FROM Event").fetchone() == (1,)
     fresh.close()
+    # Verify schema separately from the Android Keystore field transforms.
+    step3 = re.search(r'db\.execSQL\("(ALTER TABLE Entry [^"]+)"\)', source).group(1)
+    db.execute(step3)
+    db.commit()
     db.close()
-print("OK: esquemas 1 e 2, dados, histórico e reabertura.")
+    db = sqlite3.connect(file)
+    fresh = sqlite3.connect(":memory:")
+    install(fresh, 3)
+    assert columns(fresh) == columns(db)
+    assert db.execute("SELECT * FROM Entry").fetchone() == row + ("",)
+    assert db.execute("SELECT number FROM Event").fetchone() == (1,)
+    fresh.close()
+    db.close()
+print("OK: esquemas 1, 2 e 3, dados, histórico e reabertura.")

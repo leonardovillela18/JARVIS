@@ -28,3 +28,7 @@ internal fun safeCommand(input: String): String? {
         }
     }
 }
+
+internal fun isSpeechStop(text:String) = normalizedSpeech(text) in setOf(
+    "jarvis pare","jarvis pare de falar","jarvis silencio","jarvis pode parar"
+)

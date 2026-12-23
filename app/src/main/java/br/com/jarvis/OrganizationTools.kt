@@ -24,6 +24,12 @@ internal class OrganizationTools(val store: OrganizationRepository, val profile:
     val editing = MutableStateFlow<String?>(null)
     private var lunchReminder: LocalDateTime? = null
 
+    fun remaining(): String {
+        val end=lunchReminder ?: return "Informe a saída e a duração do almoço primeiro."
+        val minutes=Duration.between(LocalDateTime.now(),end).toMinutes()
+        return if(minutes>0) "Faltam cerca de $minutes minutos para o retorno." else "O prazo de retorno já chegou."
+    }
+
     fun definitions() = listOf(
         ToolDefinition("dadosAusentes", "Dados locais ausentes", localOnly = true, privateTurn = true) {
             ToolResult(ToolStatus.Unavailable, "Verifique a cidade, o destino ou o horário de retorno no perfil.")
@@ -174,7 +180,10 @@ internal class OrganizationTools(val store: OrganizationRepository, val profile:
                     else -> true
                 }
             }
-            return ok(selected.take(30).joinToString("\n") { it.title + " " + it.due }.ifBlank { "Lista vazia." })
+            val sorted=if(text.startsWith("tarefas")) selected.sortedWith(compareByDescending<Entry> { it.priority }
+                .thenBy { it.due.ifEmpty { "9999" } }) else selected
+            return ok(sorted.take(30).joinToString("\n") {
+                (if(text.startsWith("tarefas")) "P${it.priority} · " else "") + it.title + " " + it.due }.ifBlank { "Lista vazia." })
         }
         completed.matchEntire(text)?.let { match ->
             val item = items.singleOrNull { it.kind in setOf("tarefa", "compra") && !it.done &&
@@ -185,7 +194,7 @@ internal class OrganizationTools(val store: OrganizationRepository, val profile:
         create.matchEntire(text)?.let {
             val name = it.groupValues[1]
             val actions = it.groupValues[2].ifBlank { templates[name].orEmpty() }
-            return insert(Entry(kind = "rotina", title = name, actions = actions, enabled = actions.isNotBlank()))
+            return insert(Entry(kind = "rotina", title = name, actions = actions, triggers = if(name=="modo gamer") name else "", enabled = actions.isNotBlank()))
         }
         update.matchEntire(text)?.let { match ->
             val routine = items.singleOrNull { it.kind == "rotina" && normalize(it.title) == match.groupValues[1] }

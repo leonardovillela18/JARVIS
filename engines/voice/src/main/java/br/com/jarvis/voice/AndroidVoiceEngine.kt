@@ -99,10 +99,14 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
         }
     }
 
+    /** Single test utterance without retries, hints, or delivery to the assistant. */
+    suspend fun probe(route: RecognitionRoute, rms: (Float)->Unit, alternatives: (List<String>)->Unit): String =
+        once(route, {}, {}, {}, emptyList(), timeoutMs=15000, rms=rms, alternatives=alternatives) {}
+
     private suspend fun once(
         route: RecognitionRoute, onListening: () -> Unit, onPartial: (String) -> Unit,
         onSpeechEnded: () -> Unit, hints: List<String>, source: ParcelFileDescriptor? = null,
-        timeoutMs: Long = 30_000, heard: () -> Unit,
+        timeoutMs: Long = 30_000, rms: (Float)->Unit = {}, alternatives: (List<String>)->Unit = {}, heard: () -> Unit,
     ): String = withContext(Dispatchers.Main.immediate) {
         if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             throw VoiceException(VoiceFailure.Permission)
@@ -134,6 +138,7 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
                     if (result.isCompleted) return
                     heard()
                     try {
+                        alternatives(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().take(5))
                         result.complete(Transcription.choose(
                             results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty(),
                             results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES), hints))
@@ -148,7 +153,7 @@ class AndroidVoiceEngine(context: Context) : VoiceEngine {
                 override fun onEndOfSpeech() {
                     if (!result.isCompleted) onSpeechEnded()
                 }
-                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onRmsChanged(rmsdB: Float) { if (!result.isCompleted && rmsdB.isFinite()) rms(rmsdB) }
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             })

@@ -1,5 +1,9 @@
 # Memory Engine
 
+## Intelligence Core em revisão local
+
+A busca em candidatos autorizados combina raridade de termos, campos, famílias de conceitos, aproximação por trigramas e recência. As representações derivadas só existem durante a consulta. A exclusão remove a fonte da próxima busca. Preferências pessoais continuam fora da recuperação geral. A gravação verifica duplicatas entre até 256 itens recentes da categoria. Estrutura Room inalterada. [Detalhes e limites](INTELLIGENCE_CORE.md).
+
 Perfil pessoal usa preferências com prefixo reservado, criptografia do repositório e recuperação automática desativada. Os campos são editáveis em Mais → Organização. A agenda de tarefas, notas e rotinas fica em outro banco privado, sem a camada de criptografia do perfil. [Comandos e validação](ORGANIZATION.md)
 
 Abra **Mais → Memórias** em uma janela compacta ou **Memórias** na barra lateral de uma janela ampla. Escolha uma categoria para consultar os registros, pesquisar nos itens carregados ou carregar mais. Ações de exclusão e exportação mostram uma confirmação. As categorias editáveis aceitam novos registros e alterações de título e conteúdo. Conversas e resultados de ferramentas são registros do que ocorreu e podem ser consultados, exportados ou excluídos.

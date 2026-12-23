@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <queries>
+        <package android:name="com.waze" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.spotify.music" />
         <package android:name="com.google.android.apps.maps" />
         <package android:name="com.google.android.youtube" />
         <package android:name="com.tplink.iot" />
@@ -20,10 +23,28 @@
     <application
         android:name=".JarvisApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_extraction"
         android:usesCleartextTraffic="false"
         android:label="@string/app_name"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <meta-data android:name="br.com.jarvis.update.REPOSITORY" android:value="${updateRepository}" />
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.desktop"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/desktop_paths" />
+        </provider>
+        <activity android:name=".ui.ControlRequestActivity" android:exported="false" />
+        <activity android:name=".ui.DesktopShareActivity" android:exported="true" android:label="@string/control_title">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.presentation" />
+            </intent-filter>
+        </activity>
         <activity android:name=".ui.RemoteActivity" android:exported="false" />
         <service android:name=".JarvisAssistantService" android:exported="true"
             android:enabled="@bool/assistant_available" android:permission="android.permission.BIND_VOICE_INTERACTION">

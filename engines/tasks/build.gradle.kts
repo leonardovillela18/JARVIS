@@ -30,6 +30,7 @@ kapt {
 }
 
 dependencies {
+    implementation(project(":engines:memory"))
     implementation(libs.room.runtime)
     implementation(libs.coroutines.android)
     kapt(libs.room.compiler)

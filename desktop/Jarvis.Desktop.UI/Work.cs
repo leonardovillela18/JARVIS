@@ -7,7 +7,7 @@ partial class Dashboard
 {
     [DllImport("powrprof")] static extern byte SetSuspendState(byte hibernate,byte force,byte disableWake);
     static System.Threading.Timer? shutdown;
-    static string Power(Control c,Action<string> ask){
+    static string Power(string id,Control c,Action<string> ask){
         if(c.Verb=="abort"){
             var pending=Interlocked.Exchange(ref shutdown,null);
             Check(pending!=null,"Sem agendamento ativo neste painel.");
@@ -16,9 +16,16 @@ partial class Dashboard
         }
         if(c.Verb=="schedule"){
             ask($"desligar em {c.Arg} minutos, enquanto o painel estiver aberto");
-            var timer=new System.Threading.Timer(_=>{
-                if(Interlocked.Exchange(ref shutdown,null)==null)return;
-                Execute("shutdown",CancellationToken.None);
+            System.Threading.Timer? timer=null;
+            timer=new System.Threading.Timer(async _=>{
+                if(Interlocked.CompareExchange(ref shutdown,null,timer)!=timer)return;
+                try{
+                    using var timeout=new CancellationTokenSource(3500);
+                    var status=await Jarvis.Desktop.Protocol.Status.ReadAsync(timeout.Token);
+                    if(Granted(id,"Energia") && status.Devices?.Any(d=>d.Contains("• "+id+" •"))==true)
+                        Execute("shutdown",timeout.Token);
+                } catch { /* Falha fechada se o serviço não confirmar o vínculo. */ }
+                finally{timer?.Dispose();}
             },null,TimeSpan.FromMinutes(int.Parse(c.Arg)),Timeout.InfiniteTimeSpan);
             Interlocked.Exchange(ref shutdown,timer)?.Dispose();
             return "Agendado no painel. Fechar o painel ou bloquear a sessão no vencimento impede a ação.";

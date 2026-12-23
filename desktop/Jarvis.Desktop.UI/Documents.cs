@@ -8,12 +8,14 @@ using Forms=System.Windows.Forms;
 
 partial class Dashboard
 {
-    static string Shared(string input,bool folder=false,bool create=false){
+    static string ResolveShared(SharedFiles.Lease lease,string input,bool folder=false,bool create=false){
         var pair=input.Split('/',2);
         var entry=Catalog.SingleOrDefault(x=>x.Kind=="Pasta"&&x.Alias==pair[0].ToLowerInvariant())??throw new Refusal("Pasta não autorizada.");
-        return SharedFiles.Resolve(entry.Path,pair.Length==1?"":pair[1],folder,create);
+        return lease.ResolvePinned(entry.Path,pair.Length==1?"":pair[1],folder,create);
     }
     static IEnumerable<FileSystemInfo> Contents(string alias){
+        using var lease=new SharedFiles.Lease();
+        string Shared(string path,bool folder=false,bool create=false)=>ResolveShared(lease,path,folder,create);
         foreach(var item in new DirectoryInfo(Shared(alias,true)).EnumerateFileSystemInfos().Take(2000)){
             try{Shared(alias+"/"+item.Name,item is DirectoryInfo);}catch{continue;}
             yield return item;
@@ -21,6 +23,8 @@ partial class Dashboard
     }
 
     static string Documents(string id,Control c,Action<string> ask){
+        using var lease=new SharedFiles.Lease();
+        string Shared(string path,bool folder=false,bool create=false)=>ResolveShared(lease,path,folder,create);
         string arg=c.Arg;
         var pair=arg.Split('>',2);
         if(c.Permission is "Transferências" or "Captura")return Transfer(id,c,ask);
@@ -28,10 +32,10 @@ partial class Dashboard
         if(c.Verb is "list" or "search" or "today" or "biggest" or "preview" or "organize"){
             var items=Contents(pair[0]);
             if(c.Verb=="search")items=items.Where(x=>x.Name.Contains(pair[1],StringComparison.OrdinalIgnoreCase));
-            if(c.Verb=="today")items=items.Where(x=>x.LastWriteTime.Date==DateTime.Today);
+            if(c.Verb=="today")items=items.Where(x=>x.LastWriteTime.Date==DateTime.Today&&(pair.Length==1||x.Extension.Equals(pair[1],StringComparison.OrdinalIgnoreCase)));
             if(c.Verb=="biggest")items=items.OfType<FileInfo>().OrderByDescending(x=>x.Length);
             if(c.Verb is "preview" or "organize"){
-                var moves=items.OfType<FileInfo>().Take(25).Select(x=>(x.Name,Category=x.Extension.ToLowerInvariant() switch{
+                var moves=items.OfType<FileInfo>().Take(25).Select(x=>(x.Name,Category:x.Extension.ToLowerInvariant() switch{
                     ".jpg" or ".png" or ".jpeg" or ".webp"=>"Imagens",".mp4" or ".mov"=>"Vídeos",".mp3"=>"Áudio",_=>"Documentos"})).ToList();
                 Check(moves.Count>0);
                 var plan=Join(moves.Select(x=>x.Name+" → "+x.Category));
@@ -42,7 +46,7 @@ partial class Dashboard
                     var folder=arg+"/"+move.Category;
                     try{
                         if(!Directory.Exists(Path.Combine(Shared(arg,true),move.Category)))Directory.CreateDirectory(Shared(folder,true,true));
-                        File.Move(Shared(arg+"/"+move.Name),Shared(folder+"/"+move.Name,false,true));
+                        SharedFiles.MovePinned(Shared(arg+"/"+move.Name),Shared(folder+"/"+move.Name,false,true));
                         done++;
                     }catch{throw new Refusal($"Organização interrompida após {done} movimentos. Confira destinos e duplicatas.");}
                 }
@@ -59,9 +63,11 @@ partial class Dashboard
         else{
             var source=Shared(pair[0]);
             switch(c.Verb){
-                case "view":
+                case "view": {
+                    using var viewLock=SharedFiles.ReadPinned(source);
                     Check(Process.Start(new ProcessStartInfo(source){UseShellExecute=true})!=null);
                     return "Abertura solicitada ao Windows.";
+                }
                 case "trash":
                     Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(source,Microsoft.VisualBasic.FileIO.UIOption.AllDialogs,
                         Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin,Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException);
@@ -69,7 +75,10 @@ partial class Dashboard
                 case "rename": case "move":case "copy":
                     var target=Shared(pair[1],false,true);
                     Check(string.Equals(Path.GetExtension(target),Path.GetExtension(source),StringComparison.OrdinalIgnoreCase));
-                    if(c.Verb=="copy")File.Copy(source,target);else File.Move(source,target);
+                    if(c.Verb=="copy"){
+                        using var input=SharedFiles.ReadPinned(source);
+                        SharedFiles.WritePinned(input,target);
+                    }else SharedFiles.MovePinned(source,target);
                     break;
                 default:throw new InvalidDataException();
             }
@@ -101,6 +110,8 @@ partial class Dashboard
             notice.Show();
             try{
                 notice.UpdateLayout();
+                notice.Dispatcher.Invoke(()=>{},System.Windows.Threading.DispatcherPriority.Render);
+                Check(Session().GetAwaiter().GetResult()=="Ativa");
                 using var image=new Bitmap(area.Width,area.Height);
                 using(var g=Graphics.FromImage(image))g.CopyFromScreen(area.Location,Point.Empty,area.Size);
                 var output=new MemoryStream();
@@ -111,9 +122,15 @@ partial class Dashboard
         });
     }
     static string Transfer(string id,Control c,Action<string> ask){
+        using var lease=new SharedFiles.Lease();
+        string Shared(string path,bool folder=false,bool create=false)=>ResolveShared(lease,path,folder,create);
         lock(transfers){
             var arg=c.Arg;
             long max=Limit*1048576L;
+            if(c.Verb=="probe"){
+                ask("testar a transferência de 256 bytes de diagnóstico, sem ler documentos");
+                return SharedFiles.Probe(Convert.FromHexString(arg));
+            }
             if(c.Verb is "download" or "upload" or "capture"){
                 bool upload=c.Verb=="upload";
                 if(c.Verb!="capture"){
@@ -122,7 +139,7 @@ partial class Dashboard
                 }
                 Stream data=c.Verb=="capture"?Screenshot(int.Parse(arg),ask):upload?
                     new FileStream(Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")),FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,65536,FileOptions.DeleteOnClose):
-                    File.OpenRead(Shared(arg));
+                    SharedFiles.ReadPinned(Shared(arg));
                 if(data.Length>max){data.Dispose();throw new Refusal("Acima do limite de transferência.");}
                 if(transfers.Remove(id,out var old))old.Dispose();
                 var created=new ExchangeFile(data,upload?arg:"",c.Permission);
@@ -154,11 +171,10 @@ partial class Dashboard
                 var hash=Convert.ToHexString(SHA256.HashData(stream));
                 Check(args[1]==hash,"Integridade não confirmada.");
                 if(session.Destination!=""){
+                    Check(Granted(id,session.Permission));
                     var target=Shared(session.Destination,false,true);
-                    var temp=Path.Combine(Path.GetDirectoryName(target)!,"."+Guid.NewGuid().ToString("N")+".part");
                     stream.Position=0;
-                    using(var output=new FileStream(temp,FileMode.CreateNew))stream.CopyTo(output);
-                    try{File.Move(temp,target);}finally{File.Delete(temp);}
+                    SharedFiles.WritePinned(stream,target);
                 }
                 return hash;
             }

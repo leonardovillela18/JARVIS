@@ -227,7 +227,7 @@ partial class Dashboard : Window
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(25500);
-            try { var job=await Status.Poll(timeout.Token,action=>Execute(action,timeout.Token),line=>Detailed(line,timeout.Token));
+            try { var job=await Status.Poll(timeout.Token,action=>Legacy(action,timeout.Token),line=>Detailed(line,timeout.Token));
                 if(job.StartsWith('!'))continue;
             }
             catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or UnauthorizedAccessException) { }
@@ -237,6 +237,14 @@ partial class Dashboard : Window
 
     [System.Runtime.InteropServices.DllImport("user32")]
     static extern bool LockWorkStation();
+
+    static byte Legacy(string line,CancellationToken token)
+    {
+        if(!line.StartsWith('@'))return Execute(line,token);
+        var verb=line[18..];
+        var group=verb is "shutdown" or "restart" or "lock"?"Energia clássica":"Aplicativos clássicos";
+        return Granted(line[1..17],group)?Execute(verb,token):(byte)2;
+    }
 
     static byte Execute(string action,CancellationToken token)
     {
@@ -296,7 +304,8 @@ partial class Dashboard : Window
             if (invite && string.IsNullOrEmpty(status.Invitation))
                 MessageBox.Show(status.PairingError ?? "Convite não emitido. Consulte o histórico.", "Pareamento presencial");
             else if (invite) MessageBox.Show($"{status.Network}\n\nCódigo de uso único (2 min)\n{status.Invitation}\n\nDigite apenas no JARVIS Mobile.","Pareamento presencial");
-            connection.Text = "●  Serviço ativo";
+            connection.Text = $"●  Serviço ativo · {status.Devices?.Length ?? 0} pareados";
+            connection.ToolTip = $"Interface {typeof(Dashboard).Assembly.GetName().Version} · Control 1 · {status.Network}";
             if (revoke) MessageBox.Show("Revogação registrada.");
         }
         catch (Exception ex)

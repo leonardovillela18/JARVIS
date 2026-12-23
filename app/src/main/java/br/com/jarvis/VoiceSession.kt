@@ -17,7 +17,7 @@ internal data class VoicePreferences(
     val seconds: Int = 0, val tone: Boolean = false, val vibrate: Boolean = false,
     val noise: Boolean = false, val energy: Int = 1, val replies: Boolean = true,
     val speech: SpeechOptions = SpeechOptions(), val readText: Boolean = true, val combined: Boolean = false,
-    val calibrate: Boolean = false,
+    val calibrate: Boolean = false, val interruptible: Boolean = false,
 ) {
     init {
         require(seconds in windows && energy in 0..2 && sensitivity in .8f..1.15f)
@@ -41,6 +41,7 @@ internal data class VoicePreferences(
             it.writeBoolean(readText)
             it.writeBoolean(combined)
             it.writeBoolean(calibrate)
+            it.writeBoolean(interruptible)
         }
     }.toByteArray()
 
@@ -50,7 +51,7 @@ internal data class VoicePreferences(
             VoicePreferences(it.readBoolean(), it.readBoolean(), it.readFloat(), it.readInt(),
                 it.readBoolean(), it.readBoolean(), it.readBoolean(), it.readInt(), it.readBoolean(),
                 SpeechOptions(it.readFloat(), it.readFloat(), it.readUTF().ifEmpty { null }, it.readBoolean()),
-                it.readBoolean(), it.readBoolean(), it.readBoolean())
+                it.readBoolean(), it.readBoolean(), it.readBoolean(), it.available()>0 && it.readBoolean())
         }
     }
 }
@@ -70,7 +71,7 @@ internal data class VoiceMetrics(
 
 internal class AudioSession {
     private val lock = Mutex()
-    private var owner: Job? = null
+    @Volatile private var owner: Job? = null
     private var quietUntil = 0L
 
     fun interrupt() { owner?.cancel() }
@@ -121,6 +122,7 @@ internal class AudioSession {
 internal class VoiceStore(private val memory: RoomMemoryRepository) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val writes = Mutex()
+    private var saving: Job? = null
     private val preferences = MutableStateFlow(VoicePreferences())
     val settings = preferences.asStateFlow()
     val saved = MutableStateFlow<WakeChoice?>(null)
@@ -150,7 +152,8 @@ internal class VoiceStore(private val memory: RoomMemoryRepository) {
     fun update(value: VoicePreferences) {
         if (!loaded.value) return
         preferences.value = value
-        scope.launch {
+        saving?.cancel()
+        saving = scope.launch {
             delay(180)
             writes.withLock {
                 if (settings.value == value) safely { memory.saveVoice(VoiceSlot.Settings, value.encode()) }

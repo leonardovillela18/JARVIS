@@ -7,6 +7,9 @@ import br.com.jarvis.ai.AIError
 import br.com.jarvis.ai.AIProvider
 import br.com.jarvis.hybrid.ProviderOptions
 import br.com.jarvis.tool.AgentPhase
+import br.com.jarvis.tool.AgentAnswer
+import br.com.jarvis.intelligence.Decision
+import br.com.jarvis.intelligence.Intent
 import br.com.jarvis.ai.AIException
 import br.com.jarvis.ai.ChatRequest
 import br.com.jarvis.ai.ChatTurn
@@ -53,6 +56,7 @@ data class VoiceState(
     val support: VoiceSupport? = null,
     val route: RecognitionRoute? = null,
     val allowSystem: Boolean = false,
+    val listeningStop:Boolean=false,
     val transcript: String = "",
     val failure: VoiceFailure? = null,
     val recognitionErrorCode: Int? = null,
@@ -141,6 +145,8 @@ class ChatViewModel internal constructor(
     fun maxTokens(value: Int) = mutableState.update { it.copy(maxTokens = value) }
 
     fun clear() {
+        expansion.core?.reset()
+        agent.clearReferences()
         manage {
             memory.clearConversation()
             mutableState.update {
@@ -182,7 +188,7 @@ class ChatViewModel internal constructor(
                         voiceEngine.recognize(RecognitionRoute.OnDevice, {}, {}, {})
                     } ?: return
                     if (active === expansion.plan.value && br.com.jarvis.utility.normalize(heard) in
-                        setOf("cancele a rotina", "cancelar rotina", "cancele", "pare", "pode parar")) parent.cancel()
+                        setOf("pode parar o que esta fazendo", "cancela tudo", "pode cancelar tudo", "cancele tudo", "cancele a rotina", "cancelar rotina", "cancele", "pare", "pode parar")) parent.cancel()
                 }
                 if (ownsAudio) recognizeStop() else assistant.audio.useAudio { recognizeStop() }
             } catch (failure: VoiceException) {
@@ -207,13 +213,34 @@ class ChatViewModel internal constructor(
     private suspend fun awaitApproval(approval: ToolApproval): Boolean = coroutineScope {
         cancelListener?.cancel()
         cancelListener?.join()
+        val hideMessage = approval.call.name=="autorizarPessoal" &&
+            approval.call.text("tipo") in setOf("whatsapp","reply","mail") && try {
+                expansion.organization.profile.values.first()["leitura privada"]=="silenciosa"
+            } catch (error: CancellationException) { throw error } catch (_: Exception) { true }
         val decision = CompletableDeferred<Boolean>()
         confirmation = decision
         mutableState.update { it.copy(approval = approval) }
-        val prompt = approval.message?.takeIf { state.value.voice.phase == VoicePhase.Responding && assistant.store.settings.value.replies }?.let { message ->
+        val prompt = approval.message?.takeUnless { hideMessage }?.takeIf { state.value.voice.phase == VoicePhase.Responding && assistant.store.settings.value.replies }?.let { message ->
             launch {
                 try {
+                    if (!isForeground()) return@launch
                     assistant.audio.playback { speechEngine.speak(message, state.value.voice.options) {} }
+                    if (approval.call.name == "autorizarPessoal" && approval.call.text("tipo") in setOf("whatsapp","maps") &&
+                        expansion.plan.value == null && voiceEngine.support().route(false) == RecognitionRoute.OnDevice) {
+                        kotlinx.coroutines.delay(500)
+                        if (decision.isCompleted || !isForeground()) return@launch
+                        val heard = kotlinx.coroutines.withTimeoutOrNull(7500) {
+                            voiceEngine.recognize(RecognitionRoute.OnDevice, {}, {}, {}, timeoutMs = 6500)
+                        }
+                        if (isForeground() && state.value.approval === approval) {
+                            when (br.com.jarvis.utility.normalize(heard.orEmpty())) {
+                                "sim","confirmo","pode abrir" -> decision.complete(true)
+                                "nao","cancelar","cancele" -> decision.complete(false)
+                            }
+                        }
+                    }
+                } catch (failure: VoiceException) {
+                    updateVoice { it.copy(failure = failure.reason) }
                 } catch (failure: SpeechException) {
                     updateVoice { it.copy(speechFailure = failure.reason) }
                 }
@@ -224,6 +251,7 @@ class ChatViewModel internal constructor(
             decision.await()
         } finally {
             prompt?.cancel()
+            withContext(kotlinx.coroutines.NonCancellable) { prompt?.join() }
             spokenApproval = null
             cancelListener?.cancel()
             confirmation = null
@@ -302,7 +330,7 @@ class ChatViewModel internal constructor(
     private suspend fun conversation(testOnly: Boolean, initial: String?) {
         val voice = state.value.voice
         val support = refreshSupport(force = voice.support?.route(voice.allowSystem) == null)
-        val route = support.route(initial == null && voice.allowSystem)
+        val route = support.route(initial == null && voice.allowSystem && expansion.core?.offline != true)
             ?: throw VoiceException(if (support.systemAvailable) VoiceFailure.LocalUnavailable else VoiceFailure.Unavailable)
         val settings = assistant.store.settings.value
         val hints = if (route == RecognitionRoute.OnDevice && !testOnly) {
@@ -362,7 +390,33 @@ class ChatViewModel internal constructor(
                 if (settings.replies) speakResponse(announcement, after = VoicePhase.Responding, ownsAudio = true)
                 launchAnnouncement = announcement
             }) { runTurn(text, clearDraft = false) }
-            if (settings.replies && response != launchAnnouncement) speakResponse(response, after = VoicePhase.Responding, ownsAudio = true)
+            if (settings.replies && response != launchAnnouncement) {
+                if(settings.interruptible && route==RecognitionRoute.OnDevice && response!=null && isForeground()) {
+                    val stopped=coroutineScope {
+                        val speech=launch { speakResponse(response,after=VoicePhase.Responding,ownsAudio=true) }
+                        var stop=false
+                        val listener=launch {
+                            try {
+                                val heard=kotlinx.coroutines.withTimeoutOrNull(8000) {
+                                    voiceEngine.recognize(RecognitionRoute.OnDevice,
+                                        {updateVoice { it.copy(listeningStop=true) }},{},{},timeoutMs=7500)
+                                }
+                                if(isForeground() && heard!=null && isSpeechStop(heard)) {
+                                    stop=true
+                                    speech.cancel()
+                                }
+                            } catch(_:VoiceException) {
+                                // Optional stop recognition never resubmits text or retries a tool.
+                            } finally { updateVoice { it.copy(listeningStop=false) } }
+                        }
+                        speech.join()
+                        listener.cancel()
+                        listener.join()
+                        stop
+                    }
+                    if(stopped)return
+                } else speakResponse(response, after = VoicePhase.Responding, ownsAudio = true)
+            }
             if (settings.seconds == 0 || response.isNullOrBlank() || launchAnnouncement != null ||
                 state.value.voice.speechFailure != null || !isForeground()) return
             previousAnswer = response
@@ -442,6 +496,7 @@ class ChatViewModel internal constructor(
         }
     }
 
+    private var addressCount = 0
     private suspend fun runTurn(message: String, clearDraft: Boolean): String? {
         val previous = state.value
         mutableState.update {
@@ -449,40 +504,73 @@ class ChatViewModel internal constructor(
                 error = null, toolResult = null, memoryNotice = null, unsaved = null)
         }
         var response: String? = null
+        var speakPrivate = false
         try {
-            val options = providerOptions()
-            val provider = options.provider
-            val history = try {
-                memory.observe(MemoryKind.Conversation, 8).first().asReversed().map {
-                    ChatTurn(it.title, it.text, it.recall)
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                emptyList()
-            }
-            val answer = expansion.respond(message, ::awaitApproval) {
+            val core = expansion.core
+            val decision = core?.begin(message) ?: Decision(Intent.Pass,message)
+            val input = decision.input
+            val answer = if (decision.answer) AgentAnswer(input,null,false,false)
+            else if (decision.intent==Intent.Contact) agent.executeLocal(
+                namedCall("discarContato","nome" to decision.entity), ::awaitApproval,
+                { mutableState.update { it.copy(toolExecuting=true) } },
+                { result -> mutableState.update { it.copy(toolExecuting=false,toolResult=result) } })
+            else expansion.respond(input, ::awaitApproval, decision.device) {
                 mutableState.update { it.copy(toolExecuting = true) }
-            } ?: agent.respond(
-                ChatRequest(previous.model.id, message, history, previous.temperature, previous.maxTokens,
-                    provider = provider, maxToolCalls = options.maxCalls, shareMemory = options.shareMemory),
-                confirm = ::awaitApproval,
-                onExecuting = {
-                    if (state.value.voice.phase == VoicePhase.Responding) assistant.audio.phase(AudioPhase.Executing)
-                    mutableState.update { it.copy(toolExecuting = true) }
-                },
-                onResult = { result -> mutableState.update { it.copy(toolExecuting = false, toolResult = result, partial = "") } },
-                onText = { delta -> mutableState.update { it.copy(partial = it.partial + delta) } },
-                modelAvailable = provider == AIProvider.Gemini || provider == AIProvider.OpenAI ||
-                    (provider == AIProvider.Llama && previous.hasModel),
-                localModelAvailable = previous.hasModel,
-                onPhase = { phase -> mutableState.update { it.copy(agentPhase = phase) } },
-            )
+            } ?: run {
+                val options = providerOptions()
+                val provider = core?.route(options.provider,previous.hasModel,input) ?: options.provider
+                val history = try {
+                    memory.observe(MemoryKind.Conversation, 8).first().asReversed().map {
+                        ChatTurn(it.title, it.text, it.recall)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                core?.trace?.update { it.copy(route="${provider.name} · ${core.mode.value.name}") }
+                val profile = try { expansion.organization.profile.values.first() }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { emptyMap() }
+                val depth = if(core?.mode?.value==Processing.Quality)
+                    " Verifique a consistência das conclusões e explicite lacunas e incertezas." else ""
+                val style = listOf("personalidade","tamanho das respostas","humor").mapNotNull { key ->
+                    val value = profile[key] ?: return@mapNotNull null
+                    if(value in modes + listOf("curtas","equilibradas","detalhadas","sim","nao")) "$key = $value" else null
+                }.joinToString(". ")
+                agent.respond(
+                    ChatRequest(previous.model.id, input, history, previous.temperature, previous.maxTokens,
+                        systemContext = style + depth,
+                        provider = provider, maxToolCalls = core?.limit(options.maxCalls) ?: options.maxCalls, shareMemory = options.shareMemory),
+                    confirm = ::awaitApproval,
+                    onExecuting = {
+                        if (state.value.voice.phase == VoicePhase.Responding) assistant.audio.phase(AudioPhase.Executing)
+                        mutableState.update { it.copy(toolExecuting = true) }
+                    },
+                    onResult = { result -> mutableState.update { it.copy(toolExecuting = false, toolResult = result, partial = "") } },
+                    onText = { delta -> mutableState.update { it.copy(partial = it.partial + delta) } },
+                    modelAvailable = provider == AIProvider.Gemini || provider == AIProvider.OpenAI ||
+                        (provider == AIProvider.Llama && previous.hasModel),
+                    localModelAvailable = previous.hasModel,
+                    onPhase = { phase -> mutableState.update { it.copy(agentPhase = phase) } },
+                )
+            }
+            if (core?.trace?.value?.route=="Regras locais") agent.clearReferences()
+            val suggestion = core?.finish(decision).orEmpty()
             cancelListener?.cancel()
             cancelListener?.join()
-            response = answer.text
+            val styled = try {
+                val prefs = expansion.organization.profile.values.first()
+                speakPrivate = prefs["leitura privada"]!="silenciosa"
+                val body = if (decision.intent==Intent.Weather && decision.date.isNotBlank() &&
+                    core?.trace?.value?.tool=="consultarPrevisao") state.value.toolResult?.forecastFor(decision.date) ?: answer.text
+                    else answer.text
+                presentation(body + suggestion, if (prefs["frequencia do nome"]!="nunca" && (++addressCount % 4 == 1 || prefs["frequencia do nome"]=="sempre")) prefs
+                    else prefs-"tratamento")
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { answer.text }
+            response = styled
             val notice = try {
-                if (!answer.persist || memory.recordTurn(message, answer.text, answer.carryContext)) null
+                if (!answer.persist || memory.recordTurn(message, styled, answer.carryContext)) null
                 else MemoryNotice.Credential
             } catch (error: CancellationException) {
                 throw error
@@ -491,9 +579,10 @@ class ChatViewModel internal constructor(
             }
             mutableState.update {
                 it.copy(metrics = answer.metrics, memoryNotice = notice,
-                    unsaved = if (notice != null || !answer.persist) ChatTurn(message, answer.text, false) else null)
+                    unsaved = if (notice != null || !answer.persist) ChatTurn(message, styled, false) else null)
             }
         } catch (error: AIException) {
+            expansion.core?.trace?.update { it.copy(state=error.reason.name,failures=(it.failures+error.reason.name).takeLast(4)) }
             mutableState.update { it.copy(error = error.reason) }
         } finally {
             cancelListener?.cancel()
@@ -506,6 +595,10 @@ class ChatViewModel internal constructor(
                     draft = if (response == null && it.toolResult == null && clearDraft && it.draft.isEmpty()) message else it.draft,
                 )
             }
+        }
+        if (!speakPrivate) {
+            if (personalCall(message)!=null || expansion.core?.trace?.value?.tool in listOf("consultarPessoal","autorizarPessoal"))
+                return "Confira a resposta na tela."
         }
         return response
     }

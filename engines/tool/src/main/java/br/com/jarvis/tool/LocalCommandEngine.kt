@@ -23,6 +23,7 @@ sealed interface LocalCommand {
 class LocalCommandEngine(private val visualActive: () -> Boolean = { false }, private val elapsedNanos: () -> Long = System::nanoTime) {
     private val waitingForContact = AtomicLong(Long.MIN_VALUE)
 
+    fun clearReferences() { waitingForContact.set(Long.MIN_VALUE) }
     fun interpret(input: String): LocalCommand {
         val text = normalizeCommand(input).replaceFirst(Regex("^jarvis(?:[,!:.]+\\s*|\\s+|$)"), "")
             .trimEnd('.', '?', '!').replace(Regex("(?:,? por favor)$"), "")

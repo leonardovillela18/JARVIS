@@ -1,5 +1,9 @@
 # AI Engine
 
+## Intelligence Core em revisão local
+
+A Llama continua opcional e local. O prompt recebe estilo de uma lista fechada, resultados de recuperação autorizados e uma seleção do catálogo. O executor valida a chamada estruturada. Dados de memória e respostas do modelo não podem confirmar ações. O orçamento anterior de contexto permanece. [Detalhes e limites](INTELLIGENCE_CORE.md).
+
 ## Escolha do runtime
 
 O JARVIS usa o AAR oficial `org.pytorch:executorch-android:1.5.1` com XNNPACK. A versão estava publicada como release no Maven Central e o manifesto do AAR declara minSdk 23. O projeto mantém minSdk 29. O artefato fornece bibliotecas nativas ARM64 e x86-64, e o Wrapper compila sem precisar instalar NDK ou CMake. A Meta recomenda ExecuTorch para os Llama 3.2 Instruct quantizados e publica receitas SpinQuant INT4 para 1B e 3B. A API Java/Kotlin é experimental, por isso a dependência está fixada e isolada em `ExecuTorchAIEngine`. [AAR e ABIs](https://docs.pytorch.org/executorch/stable/using-executorch-android.html) · [Maven Central](https://central.sonatype.com/artifact/org.pytorch/executorch-android/1.5.1) · [Receitas Android XNNPACK](https://github.com/meta-pytorch/executorch-examples/blob/main/llm/android/LlamaDemo/docs/delegates/xnnpack_README.md)

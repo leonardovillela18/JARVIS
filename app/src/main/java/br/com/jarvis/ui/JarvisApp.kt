@@ -58,14 +58,17 @@ internal enum class Destination(val label: Int) {
     Devices(R.string.nav_devices),
     Computers(R.string.nav_computers),
     Memories(R.string.nav_memories),
+    Intelligence(R.string.intel_title),
+    Integrations(R.string.pa_title),
     Organization(R.string.org_name),
     Settings(R.string.nav_settings),
+    VoiceLab(R.string.lab_title),
     Diagnostics(R.string.nav_diagnostics),
     More(R.string.nav_more),
 }
 
 private val compactTabs = listOf(Destination.Home, Destination.Chat, Destination.Skills, Destination.More)
-private val secondaryDestinations = listOf(Destination.Organization, Destination.Computers, Destination.Devices, Destination.Memories, Destination.Settings, Destination.Diagnostics)
+private val secondaryDestinations = listOf(Destination.VoiceLab, Destination.Intelligence, Destination.Integrations, Destination.Organization, Destination.Computers, Destination.Devices, Destination.Memories, Destination.Settings, Destination.Diagnostics)
 
 @Composable
 internal fun JarvisApp(
@@ -168,6 +171,7 @@ internal fun JarvisApp(
                         if (current != Destination.Home) {
                             Text(stringResource(current.label), style = MaterialTheme.typography.headlineMedium)
                         }
+                        if(chatState.voice.listeningStop) Text(stringResource(R.string.lab_listening_stop))
                         when (current) {
                             Destination.Home -> HomeScreen(
                                 homeState, animate, onAcknowledge, onRetry, chatState, onStartVoice, chat::stopVoice,
@@ -178,6 +182,11 @@ internal fun JarvisApp(
                             Destination.Skills -> NativeSkills(chatState, chat::testTool, chat::stopVoice)
                             Destination.Devices -> devices()
                             Destination.Computers -> ComputersScreen()
+                            Destination.Intelligence -> IntelligenceScreen(chat) { destination = it }
+                            Destination.Integrations -> Integrations { command ->
+                                chat.edit(command)
+                                destination = Destination.Chat
+                            }
                             Destination.Organization -> OrganizationScreen(chat)
                             Destination.Memories -> memories()
                             Destination.Settings -> {
@@ -188,7 +197,11 @@ internal fun JarvisApp(
                                 internet()
                                 updates()
                             }
-                            Destination.Diagnostics -> DiagnosticsScreen(homeState, preview, animate, onPreview = { preview = it })
+                            Destination.VoiceLab -> VoiceLabScreen(chatState)
+                            Destination.Diagnostics -> {
+                                HealthScreen { destination = it }
+                                DiagnosticsScreen(homeState, preview, animate, onPreview = { preview = it })
+                            }
                             Destination.More -> MoreScreen(accent, appearanceError, onAccent, onOpen = { destination = it })
                         }
                     }
@@ -257,7 +270,12 @@ private fun MoreScreen(accent: JarvisAccent, appearanceError: Boolean, onAccent:
         }
         if (appearanceError) Text(stringResource(R.string.appearance_save_error), color = MaterialTheme.colorScheme.error)
     }
-    secondaryDestinations.forEach { item ->
+    var filter by rememberSaveable { mutableStateOf("") }
+    androidx.compose.material3.OutlinedTextField(filter,{filter=it.take(80)},label={Text(stringResource(R.string.lab_search))})
+    val labels=androidx.compose.ui.res.stringArrayResource(R.array.lab_keywords)
+    secondaryDestinations.forEachIndexed { index,item ->
+        if(!br.com.jarvis.utility.normalize(stringResource(item.label)+" "+labels[index])
+            .contains(br.com.jarvis.utility.normalize(filter))) return@forEachIndexed
         JarvisPanel(onClick = { onOpen(item) }) {
             Text(stringResource(item.label), style = MaterialTheme.typography.titleMedium)
         }

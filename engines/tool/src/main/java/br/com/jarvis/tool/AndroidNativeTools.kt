@@ -35,6 +35,7 @@ class AndroidNativeTools(
     private val contactName = mapOf("nome" to ToolParameter.Text("Nome do contato", 80))
     private val aliasParameter = ToolParameter.Text("Apelido do contato", 80)
 
+    var alternatives: (List<String>) -> Unit = {}
     fun definitions() = listOf(
         ToolDefinition("ligarLanterna", "Liga a lanterna", localOnly = true) { torch(true) },
         ToolDefinition("desligarLanterna", "Desliga a lanterna", localOnly = true) { torch(false) },
@@ -104,7 +105,10 @@ class AndroidNativeTools(
         needsConfirmation = true, localOnly = true, privateTurn = true,
         prepare = { call ->
             when (val contact = find(call.text("nome"))) {
-                is ContactSearch.Unresolved -> ToolPreparation.Rejected(unavailable(contact.message))
+                is ContactSearch.Unresolved -> {
+                    if (!direct && contact.names.size > 1) alternatives(contact.names)
+                    ToolPreparation.Rejected(unavailable(contact.message))
+                }
                 is ContactSearch.Found -> {
                     val number = contact.numbers.singleOrNull()
                     if (number == null) ToolPreparation.Rejected(unavailable(
@@ -191,7 +195,7 @@ class AndroidNativeTools(
                 val names = matches.map { it.name }.distinct().take(4)
                 ContactSearch.Unresolved(if (names.size == 1)
                     "Há contatos duplicados com o mesmo nome. Diferencie os nomes na agenda antes de tentar de novo."
-                else "Encontrei mais de um contato: " + names.joinToString(", ") + ". Repita o comando com o nome completo.")
+                else "Encontrei mais de um contato: " + names.joinToString(", ") + ". Repita o comando com o nome completo.", names)
             }
         }
     }
@@ -253,7 +257,7 @@ class AndroidNativeTools(
 
     private sealed interface ContactSearch {
         data class Found(val id: Long, val name: String, val numbers: Set<String> = emptySet()) : ContactSearch
-        data class Unresolved(val message: String) : ContactSearch
+        data class Unresolved(val message: String, val names: List<String> = emptyList()) : ContactSearch
     }
 
     private companion object {

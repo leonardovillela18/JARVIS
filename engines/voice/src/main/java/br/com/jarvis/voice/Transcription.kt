@@ -50,6 +50,7 @@ object Transcription {
 }
 
 fun endsConversation(text: String) = normalizedSpeech(text) in setOf(
+    "pare","pode parar o que esta fazendo","na verdade esquece","nao deixa quieto","pode cancelar tudo",
     "obrigado jarvis", "obrigada jarvis", "pode parar", "encerrar conversa", "ate mais", "era so isso",
     "pode descansar", "jarvis pare", "pare de falar", "silencio", "cancele",
 )

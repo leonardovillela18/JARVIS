@@ -9,13 +9,14 @@ void Check(bool valid,string title)
     Console.WriteLine($"OK  {title}");
     count++;
 }
+ControlTests.Run(Check);
 var first = new Times(10,20,30);
 Check(new Times(30,50,40).UsageSince(first) == 50,"CPU desconta ociosidade do kernel");
 Check(first.UsageSince(first) == null,"Intervalo zero");
 Check(new Times(100,21,31).UsageSince(first) == null,"Contadores inconsistentes");
 Check(Status.Trusted(4,123,123),"Processo registrado");
 Check(!Status.Trusted(4,123,456) && !Status.Trusted(1,123,123) && !Status.Trusted(4,0,0),"Rejeição de servidor falso ou parado");
-Check(Enumerable.Range(0,256).Where(i=>Status.Valid((byte)i)).SequenceEqual([1,2,3,4]),"Pedidos locais limitados");
+Check(Enumerable.Range(0,256).Where(i=>Status.Valid((byte)i)).SequenceEqual([1,2,3,4,5]),"Pedidos locais limitados");
 var (used,total) = Metrics.Memory();
 Check(used > 0 && total >= used,"RAM real");
 var times = Times.Read();

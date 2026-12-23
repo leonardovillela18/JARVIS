@@ -38,8 +38,11 @@ internal class ComputersViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun monitor() {
         var interval = 10_000L
         while (true) {
+            val offline = state.value.machines.filter { it.status == Link.Offline }.map { it.id }.toSet()
             manager.refresh()
             val pcs = state.value.machines
+            if(pcs.any { it.id in offline && it.status==Link.Online })
+                br.com.jarvis.AlertWorker.desktop(getApplication<Application>(), "available")
             interval = if (pcs.isNotEmpty() && pcs.none { it.status == Link.Online })
                 (interval * 2).coerceAtMost(60_000L) else 10_000L
             delay(interval)
@@ -104,6 +107,7 @@ internal fun ComputersScreen(model: ComputersViewModel = viewModel()) {
         if (machine.status == Link.Online) {
             Text(stringResource(R.string.pc_details, machine.uptime / 60))
             machine.devices.forEach { Text(it) }
+            key(machine.id) { DesktopPanel(machine) }
         }
         OutlinedButton(enabled = !model.busy, onClick = { model.execute { refresh(machine.address) } }) {
             Text(stringResource(R.string.pc_test))

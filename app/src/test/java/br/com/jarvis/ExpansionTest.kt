@@ -61,6 +61,62 @@ class ExpansionTest {
         assertTrue(ask("Quem sou eu?").contains("Léo"))
     }
 
+    @Test fun explicitLearning() = runBlocking {
+        ask("Meu horário de almoço mudou para 01:00")
+        ask("Meu horário de almoço mudou para uma hora e meia",false)
+        assertEquals("01:00",profile.values.value["horario de almoco"])
+        ask("Meu horário de almoço mudou para uma hora e meia")
+        assertEquals("01:30",profile.values.value["horario de almoco"])
+        ask("Meu projeto de oficinas utiliza Python")
+        assertEquals("oficinas",ask("Quais projetos meus utilizam Python?"))
+        ask("Meu projeto de oficinas utiliza Kotlin")
+        assertFalse(ask("Quais projetos meus utilizam Python?").contains("oficinas"))
+        ask("Quando eu disser modo gamer, abra Discord e Steam.")
+        assertEquals("modo gamer",db.routines().single().triggers)
+    }
+
+    @Test fun transcribedPlanPreservesPartialResult() = runBlocking {
+        val effects=mutableListOf<String>()
+        val gateway=object:br.com.jarvis.desktop.DesktopGateway {
+            override suspend fun targets()=listOf(br.com.jarvis.desktop.DesktopTarget("1","Teste"))
+            override suspend fun request(id:String,action:String):br.com.jarvis.desktop.DesktopReply {
+                assertEquals(br.com.jarvis.desktop.desktopAction("launch","discord"),action)
+                effects+="launch"
+                return br.com.jarvis.desktop.DesktopReply(true,"Discord aberto")
+            }
+        }
+        val all=ToolRegistry(desktopControlTools(gateway)+listOf(
+            ToolDefinition("ajustarVolume","Volume",mapOf("percentual" to ToolParameter.Integer("Volume",0..100))) {
+                assertEquals(ToolValue.Integer(30),it.parameters["percentual"])
+                effects+="volume"
+                ToolResult(ToolStatus.Unavailable,"Sem áudio")
+            },
+            ToolDefinition("consultarBateria","Bateria") { error("Etapa dependente") }
+        ))
+        val flow=Expansion(tools,{null},all,ToolExecutor(all,PermissionManager { true },{true}))
+        val speech=br.com.jarvis.voice.Transcription.choose(listOf(
+            "Abra o Discord no computador, coloque o volume em 30% e me diga a bateria do celular."),null)
+        val d=br.com.jarvis.intelligence.Dialogue().interpret(speech)
+        val answer=requireNotNull(flow.respond(d.input,{true},{})).text
+        assertEquals(answer,listOf("launch","volume"),effects)
+        assertTrue(answer,answer.contains("Discord aberto") && answer.contains("Sem áudio") && answer.contains("ignorada"))
+        assertTrue(db.history.value.single().label.contains("falha"))
+    }
+
+    @Test fun contactDraftDeclinedCannotSend() = runBlocking {
+        var count=0
+        val params=mapOf("tipo" to ToolParameter.Text("tipo",20),"pedido" to ToolParameter.Text("pedido",1000))
+        val all=ToolRegistry(listOf(ToolDefinition("autorizarPessoal","prévia",params,prepare={ call ->
+            assertEquals("whatsapp",call.text("tipo"))
+            assertEquals("Ana" to "vou chegar",messageParts(call.text("pedido")))
+            ToolPreparation.Ready("Confirmar?"){ count++; ToolResult.success("abertura solicitada") }
+        }){error("não deveria executar")}))
+        val flow=Expansion(tools,{null},all,ToolExecutor(all,PermissionManager { true },{true}))
+        val answer=flow.respond("Mande uma mensagem para Ana que vou chegar",{ false },{})
+        assertTrue(answer!!.text.contains("não foi autorizada"))
+        assertEquals(0,count)
+    }
+
     @Test fun organizer() = runBlocking {
         ask("Anote que preciso comprar um cabo HDMI.")
         assertTrue(ask("Minhas anotações").contains("HDMI"))

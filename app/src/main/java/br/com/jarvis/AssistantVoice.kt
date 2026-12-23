@@ -69,6 +69,7 @@ internal enum class WakeDiagnostic(val label: Int) {
 
 internal class AssistantVoice(val store: VoiceStore, val appHints: suspend () -> List<String>) {
     val audio = AudioSession()
+    val testing = MutableStateFlow(false)
     val paused = MutableStateFlow(false)
     var rememberProfile = false
     private val mutableState = MutableStateFlow(WakeState.Off)
@@ -298,9 +299,7 @@ class JarvisWakeService : Service() {
     private var listener: Job? = null
     private val screen = MutableStateFlow(Screen(false, true))
     private val call = MutableStateFlow(false)
-    private val modeListener = android.media.AudioManager.OnModeChangedListener { mode ->
-        call.value = mode != android.media.AudioManager.MODE_NORMAL
-    }
+    private var removeModeListener: (() -> Unit)? = null
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             screen.value = currentScreen()
@@ -319,7 +318,20 @@ class JarvisWakeService : Service() {
         receiverRegistered = true
         val manager = getSystemService(android.media.AudioManager::class.java)
         call.value = manager.mode != android.media.AudioManager.MODE_NORMAL
-        manager.addOnModeChangedListener(mainExecutor, modeListener)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val listener=android.media.AudioManager.OnModeChangedListener { mode ->
+                call.value=mode!=android.media.AudioManager.MODE_NORMAL
+            }
+            manager.addOnModeChangedListener(mainExecutor,listener)
+            removeModeListener={ manager.removeOnModeChangedListener(listener) }
+        } else {
+            scope.launch {
+                while (scope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true) {
+                    delay(1500)
+                    call.value=manager.mode!=android.media.AudioManager.MODE_NORMAL
+                }
+            }
+        }
         screen.value = currentScreen()
     }
 
@@ -371,7 +383,7 @@ class JarvisWakeService : Service() {
                 }
             }
             listener = scope.launch {
-                val suspended = combine(voice.paused, call) { paused, calling -> paused || calling }
+                val suspended = combine(voice.paused, call, voice.testing) { paused, calling, testing -> paused || calling || testing }
                 combine(voice.activityVisible, screen, suspended, voice.audio.demand, voice.store.settings) {
                         visible, state, paused, demand, settings ->
                     (state to visible).takeIf { !paused && demand == 0 && state.allowed(settings) }
@@ -405,7 +417,7 @@ class JarvisWakeService : Service() {
                             YOUTUBE_PACKAGE -> listenForYouTube(followUp.expiresAt)
                         }
                     }
-                    val phrase = voice.profile ?: return@useAudio
+                    val phrase = checkNotNull(voice.profile)
                     val prefs = voice.store.settings.value
                     val manager = getSystemService(android.media.AudioManager::class.java)
                     check(manager.mode == android.media.AudioManager.MODE_NORMAL)
@@ -429,7 +441,7 @@ class JarvisWakeService : Service() {
                         delay(600)
                         return@useAudio
                     }
-                    if (currentScreen() != state || voice.activityVisible.value != visible || voice.paused.value ||
+                    if (voice.testing.value || currentScreen() != state || voice.activityVisible.value != visible || voice.paused.value ||
                         !AssistantVoice.selected(this)) return@useAudio
                     voice.audio.activated()
                     failures = 0
@@ -458,7 +470,10 @@ class JarvisWakeService : Service() {
 
     private suspend fun feedback(prefs: VoicePreferences) {
         if (prefs.vibrate) {
-            getSystemService(android.os.VibratorManager::class.java).defaultVibrator.vibrate(
+            val vibrator=if(android.os.Build.VERSION.SDK_INT>=31)
+                getSystemService(android.os.VibratorManager::class.java).defaultVibrator
+            else getSystemService(android.os.Vibrator::class.java)
+            vibrator.vibrate(
                 android.os.VibrationEffect.createOneShot(70, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
         }
         if (prefs.tone) {
@@ -575,7 +590,8 @@ class JarvisWakeService : Service() {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.wake_title), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, 0, Intent(this, JarvisWakeService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE)
-        val paused = voice.paused.value
+        val testing = MutableStateFlow(false)
+    val paused = voice.paused.value
         val toggle = PendingIntent.getService(this, 1, Intent(this, JarvisWakeService::class.java)
             .setAction(if (paused) RESUME else PAUSE), PendingIntent.FLAG_IMMUTABLE)
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
@@ -601,7 +617,8 @@ class JarvisWakeService : Service() {
     override fun onDestroy() {
         scope.cancel()
         if (receiverRegistered) unregisterReceiver(screenReceiver)
-        getSystemService(android.media.AudioManager::class.java).removeOnModeChangedListener(modeListener)
+        removeModeListener?.invoke()
+        removeModeListener=null
         if (voice.state.value == WakeState.Active) voice.stop()
         if (voice.audio.demand.value == 0) voice.audio.phase(AudioPhase.Disabled)
         super.onDestroy()

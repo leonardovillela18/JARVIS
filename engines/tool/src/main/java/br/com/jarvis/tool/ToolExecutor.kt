@@ -16,7 +16,20 @@ class ToolExecutor(
     private val executionMillis: Long = 5_000,
     private val approvalMillis: Long = 60_000,
 ) {
+    var permitted: (ToolCall) -> Boolean = { true }
+    var report: (ToolCall, ToolResult, Long) -> Unit = { _,_,_ -> }
     suspend fun execute(
+        call: ToolCall, confirm: suspend (ToolApproval) -> Boolean,
+        onExecuting: () -> Unit = {}, explicitLocal: Boolean = false,
+    ): ToolResult {
+        val start = System.nanoTime()
+        return checked(call, confirm, onExecuting, explicitLocal).also {
+            report(call,it,(System.nanoTime()-start)/1_000_000)
+        }
+    }
+
+    private fun restricted() = ToolResult(ToolStatus.PermissionDenied,"A Central de Inteligência restringe esta operação.")
+    private suspend fun checked(
         call: ToolCall,
         confirm: suspend (ToolApproval) -> Boolean,
         onExecuting: () -> Unit = {},
@@ -29,6 +42,7 @@ class ToolExecutor(
             validated.parameters.any { (name, value) -> !tool.parameters.getValue(name).accepts(value) }
         ) return ToolResult(ToolStatus.InvalidCall, "Os argumentos não correspondem ao esquema da ferramenta.")
 
+        if (!permitted(validated)) return restricted()
         if (!isForeground()) return unavailable()
         if (tool.needsConfirmation && !(explicitLocal && tool.directWhenExplicit)) {
             when (withTimeoutOrNull(approvalMillis) { confirm(ToolApproval(validated, tool.permissions)) }) {
@@ -38,6 +52,7 @@ class ToolExecutor(
             }
         }
         if (!isForeground()) return unavailable()
+        if (!permitted(validated)) return restricted()
         if (!permissions.permits(tool)) {
             return ToolResult(ToolStatus.PermissionDenied, "O Android não concedeu a permissão necessária.")
         }
@@ -60,6 +75,7 @@ class ToolExecutor(
             } else null
             withTimeoutOrNull(tool.timeoutMillis ?: executionMillis) {
                 currentCoroutineContext().ensureActive()
+                if (!permitted(validated)) return@withTimeoutOrNull restricted()
                 onExecuting()
                 if (prepared != null) prepared() else tool.execute(validated)
             } ?: ToolResult(ToolStatus.Timeout, "A execução excedeu o prazo. O efeito não pôde ser confirmado.")

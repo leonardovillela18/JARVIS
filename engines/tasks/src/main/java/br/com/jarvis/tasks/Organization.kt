@@ -8,7 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import androidx.room.*
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.*
+import br.com.jarvis.memory.MemoryCipher
+import java.util.Base64
 import java.time.*
 import java.util.UUID
 
@@ -19,16 +21,22 @@ data class Entry(
     val due: String = "", val done: Boolean = false, val monthly: Int = 0, val remind: Boolean = false,
     val actions: String = "", val triggers: String = "", val condition: String = "",
     val enabled: Boolean = true, val confirm: Boolean = true,
+    @ColumnInfo(defaultValue = "''") val repeatRule: String = "",
 ) {
     fun validate() {
         require(title.isNotBlank() && title.length <= 3000 && priority in 1..3 && monthly in 0..31)
         if (due.isNotEmpty()) LocalDateTime.parse(due)
+        if (repeatRule.isNotEmpty()) {
+            require(monthly == 0 && due.isNotEmpty())
+            recurrence(LocalDateTime.parse(due),repeatRule,LocalDateTime.parse(due))
+        }
         require(!remind && monthly == 0 || due.isNotBlank())
         require(kind in listOf("nota", "compra", "tarefa", "rotina"))
         require(actions.length <= 3000 && triggers.length <= 500 && category.length <= 100)
         require(condition in listOf("", "manha", "tarde", "noite"))
     }
     fun complete(now: LocalDateTime): Entry {
+        if (repeatRule.isNotEmpty()) return copy(due = recurrence(LocalDateTime.parse(due),repeatRule,now).toString())
         if (monthly == 0) return copy(done = !done)
         val time = LocalDateTime.parse(due)
         return copy(due = nextMonth(monthly, maxOf(now, time), time.toLocalTime()).toString())
@@ -68,7 +76,7 @@ interface OrganizerDao {
     @Delete suspend fun remove(item: Entry): Int
 }
 
-@Database(entities = [Entry::class, Event::class], version = 2, exportSchema = true)
+@Database(entities = [Entry::class, Event::class], version = 3, exportSchema = true)
 abstract class OrganizerDatabase : RoomDatabase() {
     abstract fun dao(): OrganizerDao
 }
@@ -76,6 +84,34 @@ abstract class OrganizerDatabase : RoomDatabase() {
 val migration1To2 = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS Event (number INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, at TEXT NOT NULL, label TEXT NOT NULL)")
+    }
+}
+
+private val cipher = MemoryCipher()
+private fun protect(key: String, data: String) =
+    Base64.getEncoder().encodeToString(cipher.encrypt("organization:$key",data.toByteArray()))
+private fun reveal(key: String, data: String) =
+    String(cipher.decrypt("organization:$key", Base64.getDecoder().decode(data)))
+private fun Entry.convert(fn: (String,String)->String) = copy(
+    title=fn("$id:title",title), category=fn("$id:category",category),
+    actions=fn("$id:actions",actions), triggers=fn("$id:triggers",triggers))
+
+val migration2To3 = object : Migration(2,3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE Entry ADD COLUMN repeatRule TEXT NOT NULL DEFAULT ''")
+        db.query("SELECT id,title,category,actions,triggers FROM Entry").use { cursor ->
+            while(cursor.moveToNext()) {
+                val id=cursor.getString(0)
+                val fields=listOf("title","category","actions","triggers").mapIndexed { i,key ->
+                    protect("$id:$key",cursor.getString(i+1))
+                }
+                db.execSQL("UPDATE Entry SET title=?,category=?,actions=?,triggers=? WHERE id=?", (fields+id).toTypedArray())
+            }
+        }
+        db.query("SELECT number,at,label FROM Event").use { cursor ->
+            while(cursor.moveToNext()) db.execSQL("UPDATE Event SET label=? WHERE number=?",
+                arrayOf(protect("log:"+cursor.getString(1),cursor.getString(2)),cursor.getLong(0)))
+        }
     }
 }
 
@@ -90,24 +126,25 @@ interface OrganizationRepository {
 
 class Organization private constructor(context: Context) : OrganizationRepository {
     private val db = Room.databaseBuilder(context, OrganizerDatabase::class.java, "organization.db")
-        .addMigrations(migration1To2).build()
+        .addMigrations(migration1To2, migration2To3).build()
     private val dao = db.dao()
     private val work by lazy { WorkManager.getInstance(context) }
-    override val items = dao.observe()
-    override val history = dao.history()
-    override suspend fun routines() = dao.routines()
+    override val items = dao.observe().map { list -> list.map { it.convert(::reveal) } }.flowOn(Dispatchers.IO)
+    override val history = dao.history().map { list -> list.map { it.copy(label=reveal("log:"+it.at,it.label)) } }.flowOn(Dispatchers.IO)
+    override suspend fun routines() = withContext(Dispatchers.IO) { dao.routines().map { it.convert(::reveal) } }
 
     override suspend fun log(label: String) = db.withTransaction {
-        dao.record(Event(at = LocalDateTime.now().withNano(0).withSecond(0).toString(), label = label.take(250)))
+        val at = LocalDateTime.now().withNano(0).withSecond(0).toString()
+        dao.record(Event(at = at, label = protect("log:$at",label.take(250))))
         dao.prune()
     }
 
     override suspend fun save(item: Entry, prior: Entry?) {
         item.validate()
         db.withTransaction {
-            if (prior == null) dao.insert(item) else {
-                require(prior.id == item.id && dao.get(item.id) == prior)
-                check(dao.update(item) == 1)
+            if (prior == null) dao.insert(item.convert(::protect)) else {
+                require(prior.id == item.id && dao.get(item.id)?.convert(::reveal) == prior)
+                check(dao.update(item.convert(::protect)) == 1)
             }
             log((if (prior == null) "Criado" else "Atualizado") + " · " + item.kind)
         }
@@ -117,14 +154,14 @@ class Organization private constructor(context: Context) : OrganizationRepositor
 
     override suspend fun delete(item: Entry) {
         db.withTransaction {
-            check(dao.get(item.id) == item && dao.remove(item) == 1)
+            check(dao.get(item.id)?.convert(::reveal) == item && dao.remove(item) == 1)
             log("Excluído · " + item.kind)
         }
         work.cancelUniqueWork(item.id)
     }
 
     private suspend fun schedule(item: Entry, policy: ExistingWorkPolicy = ExistingWorkPolicy.REPLACE) = withContext(Dispatchers.IO) {
-        val delay = Duration.between(LocalDateTime.now(), LocalDateTime.parse(item.due))
+        val delay = Duration.between(Instant.now(), LocalDateTime.parse(item.due).atZone(ZoneId.systemDefault()).toInstant())
         val request = OneTimeWorkRequestBuilder<DueWorker>()
             .setInitialDelay(delay.toMillis().coerceAtLeast(0), TimeUnit.MILLISECONDS)
             .setInputData(workDataOf("id" to item.id, "due" to item.due)).build()
@@ -132,16 +169,20 @@ class Organization private constructor(context: Context) : OrganizationRepositor
         Unit
     }
 
+    internal suspend fun resetClock() {
+        items.first().filter { it.remind && !it.done && it.due.isNotBlank() }.forEach { schedule(it) }
+    }
+
     internal suspend fun due(id: String, due: String): Entry? =
-        dao.get(id)?.takeIf { it.remind && !it.done && it.due == due }
+        dao.get(id)?.convert(::reveal)?.takeIf { it.remind && !it.done && it.due == due }
 
     internal suspend fun advance(item: Entry) {
-        if (item.monthly == 0) return
+        if (item.monthly == 0 && item.repeatRule.isEmpty()) return
         val next = item.complete(LocalDateTime.now())
         db.withTransaction {
-            if (dao.get(item.id) == item) dao.update(next)
+            if (dao.get(item.id)?.convert(::reveal) == item) dao.update(next.convert(::protect))
         }
-        if (dao.get(item.id) == next) schedule(next, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        if (dao.get(item.id)?.convert(::reveal) == next) schedule(next, ExistingWorkPolicy.APPEND_OR_REPLACE)
     }
 
     companion object {

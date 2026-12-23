@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
 class LlamaAIProvider(private val engine: AIEngine) : AIEngine by engine
 
 /** The selected provider is captured in ChatRequest so both inference phases use the same route. */
-class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
+class HybridAIEngine(context: Context, localEngine: AIEngine, private val remoteAllowed: () -> Boolean = { true }) : AIEngine {
     private val local = LlamaAIProvider(localEngine)
     private val mutableSelected = MutableStateFlow(AIProvider.Llama)
     val selected = mutableSelected.asStateFlow()
@@ -81,6 +81,7 @@ class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
     }
 
     suspend fun analyzeImage(question: String, jpeg: ByteArray): GeminiImageResult = withContext(Dispatchers.IO) {
+        if (!remoteAllowed()) throw AIException(AIError.ProviderAuthentication)
         val session = lock.withLock {
             loadLocked()
             cloud?.takeIf { it.provider == AIProvider.Gemini }
@@ -118,6 +119,7 @@ class HybridAIEngine(context: Context, localEngine: AIEngine) : AIEngine {
             emitAll(local.generate(request))
             return@flow
         }
+        if (!remoteAllowed()) throw AIException(AIError.ProviderAuthentication)
         val session = lock.withLock { cloud }?.takeIf { it.provider == request.provider }
             ?: throw AIException(AIError.ProviderAuthentication)
         val cloudRequest = request.copy(

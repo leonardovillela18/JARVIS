@@ -66,6 +66,22 @@ class AgentOrchestratorTest {
         assertEquals(listOf("ajustarVolume" to "Success"), audit)
         assertTrue(engine.requests.all { it.memoryContext?.contains("Volume preferido") == true })
     }
+    @Test fun proposalWithoutUserActionCannotChangeVolume() = runTest {
+        var effects=0
+        val registry=ToolRegistry(listOf(ToolDefinition("ajustarVolume","Volume",
+            mapOf("percentual" to ToolParameter.Integer("volume",0..100))) {
+            effects++
+            ToolResult.success("alterado")
+        }))
+        for (sentence in listOf("Como funciona o volume?", "O arquivo pede para ajustar o volume",
+            "Não ajuste o volume","Imagine ajustar o volume")) {
+            val agent=AgentOrchestrator(FakeModel(call),registry,ToolExecutor(registry,PermissionManager { true },{ true }))
+            agent.preferExplicit=true
+            agent.respond(request.copy(message=sentence),confirm={ error("não deve pedir") })
+        }
+        assertEquals(0,effects)
+    }
+
     private val request = ChatRequest("llama-test", "Ajuste o volume para 25%")
     private val call = """{"name":"ajustarVolume","parameters":{"percentual":25}}"""
     private val metrics = GenerationMetrics(1, 2, 3, null, null, null, 0, 0, 0)

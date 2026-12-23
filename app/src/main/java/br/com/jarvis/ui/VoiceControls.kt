@@ -326,6 +326,7 @@ internal fun VoiceOptions(model: ChatViewModel, ready: Boolean, enabled: Boolean
                         else stringResource(R.string.audio_seconds, seconds)) }, enabled = editable)
             }
         }
+        VoiceToggle(R.string.lab_interrupt,prefs.interruptible,editable) { store.update(prefs.copy(interruptible=it)) }
         VoiceToggle(R.string.audio_replies, prefs.replies, editable) { store.update(prefs.copy(replies = it)) }
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             VoiceToggle(R.string.audio_tone, prefs.tone, editable) { store.update(prefs.copy(tone = it)) }

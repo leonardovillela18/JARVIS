@@ -13,10 +13,16 @@ partial class Dashboard
     [DllImport("kernel32")] static extern bool IsProcessCritical(nint process,out bool critical);
 
     static string Join(IEnumerable<string> lines)=>string.Join("\n",lines.Take(100)) is {Length:>0} text?text:"Nenhum resultado disponível.";
+    static bool IsRunning(Entry entry) {
+        bool found=false;
+        foreach(var p in Running(entry)){p.Dispose();found=true;}
+        return found;
+    }
     static IEnumerable<Process> Running(Entry entry) {
+        using var self=Process.GetCurrentProcess();
         foreach(var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(entry.Path))) {
             bool match;
-            try {match=p.SessionId==Process.GetCurrentProcess().SessionId && string.Equals(entry.Path,p.MainModule?.FileName,StringComparison.OrdinalIgnoreCase);}
+            try {match=p.SessionId==self.SessionId && string.Equals(entry.Path,p.MainModule?.FileName,StringComparison.OrdinalIgnoreCase);}
             catch {match=false;}
             if(match)yield return p;
             else p.Dispose();
@@ -25,9 +31,8 @@ partial class Dashboard
     static string Programs(Control c,Action<string> ask)
     {
         var entries=Catalog.Where(x=>x.Kind is "Aplicativo" or "Jogo").OrderByDescending(x=>x.Favorite);
-        if(c.Verb=="endgame")return RestoreAudio();
         if(c.Verb is "catalog" or "running")
-            return Join(entries.Where(x=>x.Alias.Contains(c.Arg,StringComparison.OrdinalIgnoreCase)&&(c.Verb=="catalog"||Running(x).Any()))
+            return Join(entries.Where(x=>x.Alias.Contains(c.Arg,StringComparison.OrdinalIgnoreCase)&&(c.Verb=="catalog"||IsRunning(x)))
                 .Select(x=>(x.Favorite?"★ ":"")+x.Alias+" • "+x.Kind));
         var entry=entries.SingleOrDefault(x=>x.Alias==c.Arg.ToLowerInvariant());
         if(entry==null)return Missing();
@@ -66,9 +71,18 @@ partial class Dashboard
             return Join(rows.Cast<ManagementObject>().Select(format));
         } catch{return "Métrica indisponível.";}
     }
+    static string GpuLoad(){
+        try {
+            using var search=new ManagementObjectSearcher("SELECT Name,UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine");
+            using var rows=search.Get();
+            var peak=rows.Cast<ManagementObject>().Where(x=>x["UtilizationPercentage"]!=null)
+                .Select(x=>Convert.ToDouble(x["UtilizationPercentage"])).Where(x=>x is >=0 and <=100).Max();
+            return $"Motor de GPU com maior carga por processo {peak:F0}%";
+        }catch{return "Carga da GPU indisponível.";}
+    }
     static string Report(string verb){
         string gpu()=>Wmi("Name,DriverVersion,AdapterRAM FROM Win32_VideoController",x=>$"{x["Name"]} • driver {x["DriverVersion"]} • VRAM informada por WMI {x["AdapterRAM"]??"indisponível"} bytes")+
-            "\nTemperatura da GPU indisponível.";
+            "\nTemperatura da GPU indisponível. "+GpuLoad();
         if(verb=="gpu")return gpu()+"\n"+Wmi("DedicatedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory",x=>$"Dedicada em uso {Convert.ToInt64(x["DedicatedUsage"])/1048576} MiB");
         if(verb=="disks")return Join(DriveInfo.GetDrives().Where(d=>d.IsReady&&d.DriveType==DriveType.Fixed)
             .Select(d=>$"{d.Name} {d.DriveType} • {(d.TotalSize-d.TotalFreeSpace)/1073741824d:F1} usados • {d.TotalFreeSpace/1073741824d:F1} livres de {d.TotalSize/1073741824d:F1} GiB"+(d.TotalFreeSpace<d.TotalSize/10?" • Pouco espaço":"")));
@@ -77,10 +91,18 @@ partial class Dashboard
                 .Select(x=>(nic:x,start:x.GetIPStatistics())).ToList();
             var time=Stopwatch.StartNew();
             Thread.Sleep(500);
-            return active.Count==0?"Nenhuma interface ativa.":Join(active.Select(x=>{
+            var latency="Sem destino de latência configurado.";
+            if(System.Net.IPAddress.TryParse(Microsoft.Win32.Registry.GetValue(Settings,"Latency","") as string,out var ip)){
+                try{
+                    using var ping=new Ping();
+                    var reply=ping.Send(ip,1200);
+                    latency=reply.Status==IPStatus.Success?$"Latência {reply.RoundtripTime} ms":"Latência indisponível.";
+                }catch{latency="Latência indisponível.";}
+            }
+            return latency+"\n"+(active.Count==0?"Nenhuma interface ativa.":Join(active.Select(x=>{
                 var now=x.nic.GetIPStatistics();
                 return $"{x.nic.Name} • ↓ {(now.BytesReceived-x.start.BytesReceived)/time.Elapsed.TotalSeconds:F0} B/s • ↑ {(now.BytesSent-x.start.BytesSent)/time.Elapsed.TotalSeconds:F0} B/s";
-            }));
+            })));
         }
         if(verb=="overview")return $"{Environment.MachineName} • {Environment.OSVersion} • ligado há {TimeSpan.FromMilliseconds(Environment.TickCount64):g} • serviço online • sessão ativa\n"+
             Wmi("Name,NumberOfCores,NumberOfLogicalProcessors,CurrentClockSpeed,LoadPercentage FROM Win32_Processor",x=>$"{x["Name"]} • {x["NumberOfCores"]} núcleos / {x["NumberOfLogicalProcessors"]} lógicos • {x["CurrentClockSpeed"]} MHz • CPU {x["LoadPercentage"]??"indisponível"} %")+"\n"+
@@ -107,8 +129,21 @@ partial class Dashboard
         } finally{foreach(var p in ps)p.Dispose();}
     }
 
-    [DllImport("user32")] static extern nint GetForegroundWindow();
-    [DllImport("user32")] static extern bool PostMessage(nint window,uint msg,nint w,nint l);
+    static async Task<string> Media(string verb){
+        var manager=await Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+        var session=manager.GetCurrentSession()??throw new Refusal("Sem sessão de mídia compatível.");
+        if(verb=="media"){
+            var metadata=await session.TryGetMediaPropertiesAsync();
+            return $"{metadata.Title} • {metadata.Artist} • {session.GetPlaybackInfo().PlaybackStatus}";
+        }
+        bool accepted=verb switch{
+            "pause"=>await session.TryPauseAsync(),"play"=>await session.TryPlayAsync(),
+            "next"=>await session.TrySkipNextAsync(),"previous"=>await session.TrySkipPreviousAsync(),
+            _=>false
+        };
+        Check(accepted,"Comando recusado pelo reprodutor.");
+        return "Comando aceito pelo reprodutor.";
+    }
     static (string Id,float Level,bool Muted)? saved;
     static string RestoreAudio(){
         using var devices=new MMDeviceEnumerator();
@@ -121,14 +156,10 @@ partial class Dashboard
         return "Volume e silêncio anteriores reaplicados.";
     }
     static string Sound(Control c,Action<string> ask){
+        if(c.Verb is "media" or "pause" or "play" or "next" or "previous")
+            return Media(c.Verb).WaitAsync(TimeSpan.FromSeconds(6)).GetAwaiter().GetResult();
         using var devices=new MMDeviceEnumerator();
         if(c.Verb=="outputs")return Join(devices.EnumerateAudioEndPoints(DataFlow.Render,DeviceState.Active).Select(d=>d.FriendlyName));
-        if(c.Verb is "pause" or "play" or "next" or "previous"){
-            int op=c.Verb switch{"pause"=>47,"play"=>46,"next"=>11,_=>12};
-            var h=GetForegroundWindow();
-            Check(h!=0&&PostMessage(h,0x319,h,op<<16));
-            return "Comando enviado. Reprodução não verificada.";
-        }
         using var device=devices.GetDefaultAudioEndpoint(c.Verb.StartsWith("mic")?DataFlow.Capture:DataFlow.Render,Role.Multimedia);
         var audio=device.AudioEndpointVolume;
         float level=audio.MasterVolumeLevelScalar;

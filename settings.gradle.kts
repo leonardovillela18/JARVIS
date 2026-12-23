@@ -25,3 +25,7 @@ include(":engines:desktop", ":engines:remote-desktop")
 include(":engines:vision")
 
 include(":engines:utility", ":engines:tasks", ":engines:planner", ":engines:routines")
+
+include(":engines:communication")
+
+include(":engines:intelligence")

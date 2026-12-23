@@ -1,5 +1,11 @@
 # JARVIS para Android e Windows
 
+**JARVIS Intelligence Core em revisão local.** Abra Mais → Inteligência para escolher processamento, autonomia e sugestões, inspecionar ferramentas ou limpar referências. [Auditoria, conversas, testes e limitações](docs/INTELLIGENCE_CORE.md).
+
+**Communication & Personal Assistant em revisão local.** Em Mais → Integrações, configure prévias autorizadas, WhatsApp, contatos, agenda, Gmail, mídia, localização, modo dirigir, resumos e alertas. [Guia de privacidade, comandos e configuração Google](docs/COMMUNICATION.md).
+
+**JARVIS Desktop Control em revisão local.** Consulte o [guia de configuração, comandos, permissões e testes](docs/DESKTOP_CONTROL.md). Abra Desktop Control no Windows e Mais → Computadores no Android.
+
 O JARVIS Desktop para Windows x64 inclui serviço local, painel, pareamento e acesso privado ao computador. Consulte [instalação](docs/DESKTOP_SETUP.md), [rede privada](docs/TAILSCALE.md), [acesso remoto](docs/REMOTE_DESKTOP.md) e [build, assinatura e recuperação](docs/DESKTOP_RELEASES.md).
 
 O Windows tem versão e CI próprios. Execute `desktop/build.ps1` em Windows com .NET 10. Os pacotes para revisão ficam em `desktop/out/release-1.2.0/`. A atualização pelo painel exige manifesto assinado, confirmação e autorização administrativa. A publicação pública do Windows aguarda autorização separada.

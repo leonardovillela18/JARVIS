@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 enum class Link { Missing, NoVpn, Ready, Online, Offline, Denied, Identity, Invalid, Removed, Revoked, Storage }
-data class Machine(val address: String, val name: String, val status: Link, val uptime: Long = 0, val devices: List<String> = emptyList(), val id: String = "")
+data class Machine(val address: String, val name: String, val status: Link, val uptime: Long = 0, val devices: List<String> = emptyList(), val id: String = "", val version: Int = 0, val updated: Long = 0, val desktopVersion: String = "", val latencyMs: Long? = null)
 data class DesktopState(val network: Link = Link.Offline, val machines: List<Machine> = emptyList(), val result: Link? = null)
 
 data class RemoteEndpoint(val service: String, val listening: Boolean, val transport: Boolean, val restricted: Boolean = false)
@@ -52,10 +52,16 @@ class DesktopConnectionManager(private val context: Context) : DesktopGateway {
             if (network() != Link.Ready) return@withLock DesktopReply(false, "Verifique a VPN Tailscale no celular.")
             try {
                 currentCoroutineContext().ensureActive()
+                if ('|' in action) {
+                    val version = mutable.value.machines.find { it.id == id && it.status == Link.Online }?.version
+                        ?: SecureChannel.exchange(pc, "status").second.optInt("ControlVersion")
+                    if (version < 1) return@withLock DesktopReply(false, "Atualize o JARVIS Desktop para usar o Desktop Control.")
+                }
+                currentCoroutineContext().ensureActive()
                 val payload = UUID.randomUUID().toString().replace("-", "") + ":" + action
                 val response = SecureChannel.exchange(pc, "tool", payload).second
                 val result = response.getString("Result")
-                require(result.length in 1..180 && result.none { it.isISOControl() })
+                require(result.length in 1..100000 && result.none { it.isISOControl() && it !in "\r\n" })
                 if (!response.getBoolean("Done")) return@withLock DesktopReply(false, result)
                 DesktopReply(true, result)
             } catch (error: Exception) {
@@ -122,7 +128,7 @@ class DesktopConnectionManager(private val context: Context) : DesktopGateway {
             List(devices.length()) { i ->
                 val entry = devices.getJSONObject(i)
                 "${entry.getString("Address")} • ${entry.getString("Id")} • ${entry.getString("Expires").take(10)}"
-            })
+            }, version = json.optInt("ControlVersion"), desktopVersion=json.optString("DesktopVersion").take(24), updated = System.currentTimeMillis())
     }
 
     private suspend fun operation(block: suspend (Link) -> Unit) = withContext(Dispatchers.IO) {
@@ -166,11 +172,16 @@ class DesktopConnectionManager(private val context: Context) : DesktopGateway {
                 link != Link.Ready -> Machine(pc.address, pc.name, link)
                 target != null && target != pc.address -> old[pc.address] ?: Machine(pc.address, pc.name, Link.Offline)
                 else -> try {
-                    snapshot(pc.address, SecureChannel.exchange(pc, "status").second)
+                    val start=System.nanoTime()
+                    snapshot(pc.address, SecureChannel.exchange(pc, "status").second).copy(latencyMs=(System.nanoTime()-start)/1_000_000)
                 } catch (e: Exception) {
                     Machine(pc.address, pc.name, failure(e))
                 }
-            }.copy(id = pc.target().id)
+            }.let { current ->
+                val previous=old[pc.address]
+                current.copy(id=pc.target().id,updated=current.updated.takeIf { it>0 } ?: previous?.updated ?: 0,
+                    desktopVersion=current.desktopVersion.ifEmpty { previous?.desktopVersion.orEmpty() })
+            }
         }
         mutable.value = mutable.value.copy(machines = list,
             result = if (target == null) null else list.find { it.address == target }?.status)

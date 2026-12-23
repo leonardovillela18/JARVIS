@@ -13,6 +13,20 @@ class ToolRegistry(definitions: List<ToolDefinition>) {
 
     fun lookup(name: String): ToolDefinition? = tools[name]
 
+    val catalog get() = tools.values.toList()
+    internal fun shortlist(message: String): ToolRegistry {
+        val allowed = tools.values.filterNot { it.localOnly || it.privateTurn }
+        if (allowed.size <= 16) return ToolRegistry(allowed)
+        fun terms(text: String) = java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").split(Regex("[^a-z0-9]+"))
+            .filter { it.length >= 3 && it !in listOf("para","com","meu","uma","que") }.map { it.take(5) }.toSet()
+        val query = terms(message)
+        return ToolRegistry(allowed.map { tool ->
+            val label = tool.name.replace(Regex("[A-Z]"), " $0")
+            tool to (terms(label).intersect(query).size*3 + terms(tool.description).intersect(query).size)
+        }.filter { it.second>0 }.sortedByDescending { it.second }.take(12).map { it.first })
+    }
+
     internal fun cloudFunctions(includeNative: Boolean) = tools.values.filter {
         !it.localOnly && !it.privateTurn && (includeNative || it.cloudAllowed)
     }.map { tool ->
